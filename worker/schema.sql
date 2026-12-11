@@ -13,3 +13,22 @@ CREATE TABLE IF NOT EXISTS settings (
   data TEXT NOT NULL,
   updated_at INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS profile_history (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  data TEXT NOT NULL,
+  saved_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS auth_failures (
+  ip TEXT PRIMARY KEY,
+  fails INTEGER NOT NULL,
+  window_start INTEGER NOT NULL,
+  locked_until INTEGER NOT NULL,
+  last_lock_at INTEGER NOT NULL,
+  last_guess TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS ai_usage (
+  day TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  count INTEGER NOT NULL,
+  PRIMARY KEY (day, kind)
+);
