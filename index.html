@@ -1,0 +1,2613 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Iron Protocol — AI Fitness Coach</title>
+  <style>
+    /* =========================================================================
+       IRON PROTOCOL — DARK-MODE ATHLETIC DESIGN SYSTEM
+       Self-contained CSS (Zero external CDN dependencies)
+       ========================================================================= */
+    :root {
+      --bg-base: #090d16;
+      --bg-surface: #111827;
+      --bg-card: #161f30;
+      --bg-card-elevated: #1e293b;
+      --bg-input: #0f172a;
+      --border-subtle: #243045;
+      --border-strong: #334155;
+
+      --text-primary: #f8fafc;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+
+      --accent-blue: #3b82f6;
+      --accent-blue-hover: #2563eb;
+      --accent-blue-soft: rgba(59, 130, 246, 0.14);
+      --accent-blue-border: rgba(59, 130, 246, 0.35);
+
+      --accent-emerald: #10b981;
+      --accent-emerald-hover: #059669;
+      --accent-emerald-soft: rgba(16, 185, 129, 0.14);
+      --accent-emerald-border: rgba(16, 185, 129, 0.35);
+
+      --accent-amber: #f59e0b;
+      --accent-amber-soft: rgba(245, 158, 11, 0.14);
+      --accent-amber-border: rgba(245, 158, 11, 0.35);
+
+      --accent-rose: #f43f5e;
+      --accent-rose-soft: rgba(244, 63, 94, 0.14);
+      --accent-rose-border: rgba(244, 63, 94, 0.35);
+
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --shadow-card: 0 10px 25px -5px rgba(0, 0, 0, 0.45);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      background-color: var(--bg-base);
+      color: var(--text-primary);
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      font-size: 15px;
+      line-height: 1.5;
+      min-height: 100vh;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* --- Header --- */
+    .app-header {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(9, 13, 22, 0.92);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .header-inner {
+      max-width: 1020px;
+      margin: 0 auto;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .brand-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #2563eb, #10b981);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 900;
+      font-size: 16px;
+      color: #fff;
+      flex-shrink: 0;
+      letter-spacing: -0.5px;
+    }
+
+    .brand-text {
+      min-width: 0;
+    }
+
+    .brand-title {
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--text-primary);
+      line-height: 1.15;
+    }
+
+    .brand-badge {
+      font-size: 11px;
+      color: #93c5fd;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .top-nav {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .tab-btn {
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--text-secondary);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 8px 14px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .tab-btn:hover {
+      color: var(--text-primary);
+      background: var(--bg-card);
+    }
+
+    .tab-btn.active {
+      color: #fff;
+      background: var(--accent-blue-soft);
+      border-color: var(--accent-blue-border);
+    }
+
+    .tab-btn-prompt {
+      color: #93c5fd;
+      border-color: var(--accent-blue-border);
+      background: rgba(59, 130, 246, 0.08);
+    }
+
+    /* --- Main Container --- */
+    .main-container {
+      max-width: 1020px;
+      margin: 0 auto;
+      padding: 20px 16px 96px;
+    }
+
+    /* --- Alert Banner --- */
+    .alert-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 16px;
+      border-radius: var(--radius-md);
+      margin-bottom: 16px;
+      font-size: 14px;
+      font-weight: 500;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-card);
+    }
+
+    .alert-banner.info {
+      background: var(--accent-blue-soft);
+      border-color: var(--accent-blue-border);
+      color: #bfdbfe;
+    }
+
+    .alert-banner.success {
+      background: var(--accent-emerald-soft);
+      border-color: var(--accent-emerald-border);
+      color: #a7f3d0;
+    }
+
+    .alert-banner.error {
+      background: var(--accent-rose-soft);
+      border-color: var(--accent-rose-border);
+      color: #fecdd3;
+    }
+
+    .alert-close {
+      background: transparent;
+      border: none;
+      color: inherit;
+      font-size: 20px;
+      line-height: 1;
+      cursor: pointer;
+      padding: 4px 8px;
+      border-radius: 6px;
+    }
+
+    /* --- Cards --- */
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+      margin-bottom: 16px;
+      box-shadow: var(--shadow-card);
+    }
+
+    .card-header-flex {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .section-title {
+      font-size: 19px;
+      font-weight: 700;
+      color: var(--text-primary);
+      line-height: 1.25;
+    }
+
+    .section-subtitle {
+      font-size: 13px;
+      color: var(--text-secondary);
+      margin-top: 3px;
+    }
+
+    /* --- Chips / Badges --- */
+    .chip-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+    }
+
+    .chip-blue {
+      background: var(--accent-blue-soft);
+      border-color: var(--accent-blue-border);
+      color: #93c5fd;
+    }
+
+    .chip-emerald {
+      background: var(--accent-emerald-soft);
+      border-color: var(--accent-emerald-border);
+      color: #6ee7b7;
+    }
+
+    .chip-amber {
+      background: var(--accent-amber-soft);
+      border-color: var(--accent-amber-border);
+      color: #fcd34d;
+    }
+
+    /* --- Forms & Controls --- */
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+    }
+
+    @media (min-width: 680px) {
+      .form-grid-2 {
+        grid-template-columns: 1fr 1.2fr;
+      }
+      .form-grid-3 {
+        grid-template-columns: 1fr 1.4fr auto;
+        align-items: end;
+      }
+    }
+
+    .field-label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-secondary);
+      margin-bottom: 6px;
+    }
+
+    .input-control,
+    .select-control {
+      width: 100%;
+      background: var(--bg-input);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      color: var(--text-primary);
+      padding: 11px 12px;
+      font-size: 14px;
+      font-family: inherit;
+      transition: border-color 0.15s ease;
+    }
+
+    .input-control:focus,
+    .select-control:focus {
+      outline: none;
+      border-color: var(--accent-blue);
+    }
+
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 14px;
+      padding: 10px 12px;
+      background: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+    }
+
+    .checkbox-input {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--accent-blue);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    /* --- Buttons --- */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 600;
+      padding: 10px 16px;
+      border-radius: var(--radius-sm);
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      min-height: 42px;
+      white-space: nowrap;
+    }
+
+    .btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: var(--accent-blue);
+      color: #fff;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--accent-blue-hover);
+    }
+
+    .btn-success {
+      background: var(--accent-emerald);
+      color: #022c22;
+      font-weight: 700;
+    }
+
+    .btn-success:hover:not(:disabled) {
+      background: var(--accent-emerald-hover);
+      color: #fff;
+    }
+
+    .btn-secondary {
+      background: var(--bg-card-elevated);
+      border-color: var(--border-strong);
+      color: var(--text-primary);
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background: #283548;
+    }
+
+    .btn-danger-ghost {
+      background: var(--accent-rose-soft);
+      border-color: var(--accent-rose-border);
+      color: #fda4af;
+      padding: 6px 10px;
+      min-height: 32px;
+      font-size: 12px;
+    }
+
+    .btn-danger-ghost:hover:not(:disabled) {
+      background: var(--accent-rose);
+      color: #fff;
+    }
+
+    .btn-rose {
+      background: #e11d48;
+      color: #fff;
+    }
+
+    .btn-rose:hover:not(:disabled) {
+      background: #be123c;
+    }
+
+    .download-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 14px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border-subtle);
+    }
+
+    /* --- Modals (Gym Equipment & Workout Card Preview) --- */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: rgba(2, 6, 23, 0.82);
+      backdrop-filter: blur(6px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-dialog {
+      width: 100%;
+      max-width: 640px;
+      max-height: 90vh;
+      background: var(--bg-card);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-lg);
+      box-shadow: 0 24px 48px rgba(0, 0, 0, 0.65);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .modal-header {
+      padding: 16px 20px;
+      background: var(--bg-card-elevated);
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .modal-body {
+      padding: 18px 20px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .modal-footer {
+      padding: 14px 20px;
+      background: var(--bg-card-elevated);
+      border-top: 1px solid var(--border-subtle);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .equip-group {
+      background: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 12px 14px;
+    }
+
+    .equip-group-title {
+      font-size: 12px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #93c5fd;
+      margin-bottom: 6px;
+    }
+
+    .preview-img {
+      width: 100%;
+      height: auto;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-strong);
+      display: block;
+      background: #090d16;
+    }
+
+    /* Spinner */
+    .spinner {
+      width: 16px;
+      height: 16px;
+      border: 2px solid rgba(255, 255, 255, 0.3);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      display: inline-block;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    /* --- Progress Bar --- */
+    .progress-wrap {
+      margin-top: 12px;
+    }
+
+    .progress-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-bottom: 6px;
+      font-weight: 600;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 8px;
+      background: var(--bg-input);
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid var(--border-subtle);
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--accent-blue), var(--accent-emerald));
+      transition: width 0.25s ease;
+    }
+
+    /* --- Warmup & Post-Workout Lists --- */
+    .bullet-list {
+      padding-left: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      color: #cbd5e1;
+      font-size: 14px;
+    }
+
+    /* --- Workout Blocks --- */
+    .block-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      margin-bottom: 16px;
+      box-shadow: var(--shadow-card);
+    }
+
+    .block-header {
+      background: var(--bg-card-elevated);
+      padding: 12px 18px;
+      border-bottom: 1px solid var(--border-subtle);
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      color: #e2e8f0;
+    }
+
+    .athlete-row {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 12px;
+      padding: 16px 18px;
+      border-bottom: 1px solid var(--border-subtle);
+      transition: background 0.15s ease;
+    }
+
+    .athlete-row:last-child {
+      border-bottom: none;
+    }
+
+    .athlete-row.done {
+      background: rgba(16, 185, 129, 0.08);
+    }
+
+    .athlete-row.done .exercise-name {
+      text-decoration: line-through;
+      color: var(--text-secondary);
+    }
+
+    .athlete-content {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+    }
+
+    @media (min-width: 720px) {
+      .athlete-content {
+        grid-template-columns: 1.6fr 1fr 125px;
+        align-items: center;
+      }
+    }
+
+    .athlete-tag {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      padding: 2px 8px;
+      border-radius: 6px;
+      margin-bottom: 4px;
+    }
+
+    .athlete-tag.demetrious {
+      background: var(--accent-blue-soft);
+      color: #93c5fd;
+    }
+
+    .athlete-tag.wife {
+      background: var(--accent-emerald-soft);
+      color: #6ee7b7;
+    }
+
+    .exercise-name {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .exercise-notes {
+      font-size: 13px;
+      color: var(--text-secondary);
+      margin-top: 2px;
+    }
+
+    .target-pill {
+      display: inline-flex;
+      flex-direction: column;
+      background: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      padding: 8px 12px;
+      border-radius: var(--radius-sm);
+      font-size: 13px;
+    }
+
+    .target-weight {
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .target-reps {
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .actual-input-wrap label {
+      display: block;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+      text-transform: uppercase;
+    }
+
+    .actual-input {
+      width: 100%;
+      background: var(--bg-input);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      color: var(--text-primary);
+      padding: 8px 10px;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .actual-input:focus {
+      outline: none;
+      border-color: var(--accent-emerald);
+    }
+
+    /* --- Completion Banner --- */
+    .completion-banner {
+      border-color: var(--accent-emerald-border);
+      background: linear-gradient(135deg, rgba(6, 78, 59, 0.4), var(--bg-card));
+    }
+
+    /* --- Photos Gallery --- */
+    .photo-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+      gap: 14px;
+      margin-top: 14px;
+    }
+
+    .photo-card {
+      background: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .photo-card img {
+      width: 100%;
+      height: 190px;
+      object-fit: cover;
+      display: block;
+      background: #020617;
+    }
+
+    .photo-meta {
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .audit-box {
+      background: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 16px;
+      white-space: pre-wrap;
+      font-size: 14px;
+      color: #e2e8f0;
+      line-height: 1.6;
+    }
+
+    /* --- History & PRs --- */
+    .pr-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 12px;
+      margin-top: 12px;
+    }
+
+    .pr-card {
+      background: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 14px;
+    }
+
+    .pr-value {
+      font-size: 22px;
+      font-weight: 800;
+      color: var(--text-primary);
+      margin-top: 4px;
+    }
+
+    .history-item {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      margin-bottom: 12px;
+      overflow: hidden;
+    }
+
+    .history-summary-btn {
+      width: 100%;
+      background: transparent;
+      border: none;
+      color: var(--text-primary);
+      padding: 16px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      text-align: left;
+      cursor: pointer;
+      font-family: inherit;
+    }
+
+    .history-summary-btn:hover {
+      background: rgba(255, 255, 255, 0.03);
+    }
+
+    .history-details {
+      border-top: 1px solid var(--border-subtle);
+      padding: 14px 18px;
+      background: var(--bg-input);
+    }
+
+    .history-block-row {
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border-subtle);
+      font-size: 13px;
+    }
+
+    .history-block-row:last-child {
+      border-bottom: none;
+    }
+
+    /* --- Mobile Bottom Navigation --- */
+    .bottom-nav {
+      display: none;
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 50;
+      background: rgba(9, 13, 22, 0.96);
+      backdrop-filter: blur(12px);
+      border-top: 1px solid var(--border-subtle);
+      padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .bottom-nav-btn {
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--text-secondary);
+      font-size: 13px;
+      font-weight: 700;
+      padding: 10px 8px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      text-align: center;
+    }
+
+    .bottom-nav-btn.active {
+      color: #fff;
+      background: var(--accent-blue-soft);
+      border-color: var(--accent-blue-border);
+    }
+
+    @media (max-width: 640px) {
+      .top-nav .nav-tab-desktop {
+        display: none;
+      }
+      .bottom-nav {
+        display: grid;
+      }
+      .btn-full-mobile {
+        width: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- ==================== TOP HEADER ==================== -->
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand-group">
+        <div class="brand-icon" aria-hidden="true">IP</div>
+        <div class="brand-text">
+          <div class="brand-title">Iron Protocol</div>
+          <div class="brand-badge">Hoist Gym &bull; ROC-IT &bull; Smith &bull; Cables &bull; DBs 5&ndash;75 lb &bull; Cardio</div>
+        </div>
+      </div>
+
+      <nav class="top-nav" aria-label="Primary Navigation">
+        <button type="button" id="open-equipment-btn" class="tab-btn">Equipment</button>
+        <button type="button" id="header-prompt-btn" class="tab-btn tab-btn-prompt hidden">&larr; Prompt</button>
+        <button type="button" id="top-tab-today" class="tab-btn nav-tab-desktop active">Today</button>
+        <button type="button" id="top-tab-photos" class="tab-btn nav-tab-desktop">Photos</button>
+        <button type="button" id="top-tab-history" class="tab-btn nav-tab-desktop">History</button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- ==================== MAIN WORKSPACE ==================== -->
+  <main class="main-container">
+    <!-- User-Facing Alert Banner -->
+    <div id="alert-banner" class="alert-banner info hidden" role="status">
+      <span id="alert-text"></span>
+      <button type="button" id="alert-close-btn" class="alert-close" aria-label="Dismiss">&times;</button>
+    </div>
+
+    <!-- ==================== TAB 1: TODAY ==================== -->
+    <section id="view-today">
+      <!-- Workout Generator Prompt Card -->
+      <div id="generator-panel" class="card">
+        <div class="card-header-flex">
+          <div>
+            <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 4px;">
+              <h1 class="section-title">Workout Generator Prompt</h1>
+              <span id="prompt-date-chip" class="chip chip-blue"></span>
+            </div>
+            <p class="section-subtitle">
+              Build a fresh full-gym session for <strong id="today-date-display"></strong>. Once generated, it persists all day.
+            </p>
+          </div>
+          <button type="button" id="return-to-workout-btn" class="btn btn-secondary hidden">
+            Return to Today's Workout
+          </button>
+        </div>
+
+        <div class="form-grid form-grid-2">
+          <div>
+            <label for="split-select" class="field-label">Session Split</label>
+            <select id="split-select" class="select-control">
+              <option value="Auto - Next in Rotation">Auto — Next in Rotation</option>
+              <option value="Workout A - Squat, Push, Pull">Workout A — Squat / Push / Pull</option>
+              <option value="Workout B - Posterior Chain & Upper Chest">Workout B — Posterior / Upper Chest</option>
+              <option value="Workout C - Quads, Back & Arms">Workout C — Quads / Back / Arms</option>
+              <option value="Push Day">Push Day — Chest, Shoulders &amp; Triceps</option>
+              <option value="Pull Day">Pull Day — Back, Rear Delts &amp; Biceps</option>
+              <option value="Legs & Arms">Legs &amp; Arms — Lower Body &amp; Arm Burnout</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="cardio-finisher-select" class="field-label">Optional Cardio Finisher</label>
+            <select id="cardio-finisher-select" class="select-control">
+              <option value="None">None (5-min warmup only)</option>
+              <option value="TRUE Treadmill Incline Walk">TRUE Treadmill Incline Walk</option>
+              <option value="TRUE Elliptical">TRUE Elliptical</option>
+              <option value="StairMaster StepMill">StairMaster StepMill</option>
+            </select>
+          </div>
+        </div>
+
+        <div style="margin-top: 14px;">
+          <label for="notes-input" class="field-label">Status / Coaching Notes (Optional)</label>
+          <input
+            id="notes-input"
+            type="text"
+            class="input-control"
+            placeholder="e.g., Wife wants extra cable triceps, heavy Hoist ROC-IT Leg Press..."
+          />
+        </div>
+
+        <div class="card-header-flex" style="margin-top: 18px; margin-bottom: 0; align-items: center;">
+          <div class="chip-row">
+            <span class="chip chip-blue">Demetrious: Hoist ROC-IT &bull; Smith &bull; Cables &bull; UMAX DBs 5&ndash;75 lb &bull; 1,000-Cal Shake</span>
+            <span class="chip chip-emerald">Wife: High-Rep Arms (12&ndash;20) &bull; No Planks (Dead Bugs)</span>
+          </div>
+          <button type="button" id="generate-submit-btn" class="btn btn-primary btn-full-mobile">
+            Generate Today's Workout
+          </button>
+        </div>
+      </div>
+
+      <!-- Active Workout View -->
+      <div id="active-workout-view" class="hidden">
+        <!-- Completion Banner -->
+        <div id="completion-banner" class="card completion-banner hidden">
+          <div class="card-header-flex" style="margin-bottom: 0; align-items: center;">
+            <div>
+              <h2 class="section-title" style="font-size: 16px; color: #6ee7b7;">Session Completed &amp; Logged!</h2>
+              <p class="section-subtitle">Your weights and PRs are saved in History. Download your workout sheets or start a new session.</p>
+            </div>
+            <div style="display: flex; flex-wrap: wrap; gap: 8px;">
+              <button type="button" id="completion-dl-demetrious-btn" class="btn btn-primary">Download Demetrious (PNG)</button>
+              <button type="button" id="completion-dl-wife-btn" class="btn btn-rose">Download Wife (PNG)</button>
+              <button type="button" id="completion-back-prompt-btn" class="btn btn-secondary">
+                &larr; Back to Prompt / Generate Another
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Workout Header Card -->
+        <div class="card">
+          <div class="card-header-flex">
+            <div>
+              <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 4px;">
+                <h2 id="workout-title" class="section-title">Today's Workout</h2>
+                <span id="workout-status-chip" class="chip chip-blue"></span>
+              </div>
+              <p id="workout-focus" class="section-subtitle"></p>
+            </div>
+
+            <div style="display: flex; flex-wrap: wrap; gap: 8px;">
+              <button type="button" id="open-prompt-btn" class="btn btn-secondary">&larr; Back to Prompt</button>
+              <button type="button" id="complete-workout-btn" class="btn btn-success">Complete &amp; Log</button>
+            </div>
+          </div>
+
+          <div class="progress-wrap">
+            <div class="progress-meta">
+              <span>Session Completion</span>
+              <span id="progress-text">0% (0/0)</span>
+            </div>
+            <div class="progress-track">
+              <div id="progress-fill" class="progress-fill"></div>
+            </div>
+          </div>
+
+          <div class="download-row">
+            <button type="button" id="dl-demetrious-btn" class="btn btn-primary btn-full-mobile">
+              Download Demetrious's Workout (PNG)
+            </button>
+            <button type="button" id="dl-wife-btn" class="btn btn-rose btn-full-mobile">
+              Download Wife's Workout (PNG)
+            </button>
+          </div>
+        </div>
+
+        <!-- Warmup Card -->
+        <div class="card">
+          <h3 class="section-title" style="font-size: 15px; margin-bottom: 10px; color: #93c5fd;">
+            Warmup (5 Minutes)
+          </h3>
+          <ul id="warmup-list" class="bullet-list"></ul>
+        </div>
+
+        <!-- Blocks Container -->
+        <div id="blocks-list"></div>
+
+        <!-- Post-Workout Mission Card -->
+        <div class="card" style="border-color: var(--accent-blue-border);">
+          <h3 class="section-title" style="font-size: 15px; margin-bottom: 10px; color: #6ee7b7;">
+            Post-Workout Mission
+          </h3>
+          <ul id="postworkout-list" class="bullet-list"></ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: PHOTOS ==================== -->
+    <section id="view-photos" class="hidden">
+      <div class="card">
+        <div class="card-header-flex">
+          <div>
+            <h2 class="section-title">Weekly Progress Photos</h2>
+            <p class="section-subtitle">Photos are compressed client-side (max 800px JPEG) and stored securely for AI visual audits.</p>
+          </div>
+        </div>
+
+        <div class="form-grid form-grid-3">
+          <div>
+            <label for="photo-athlete-select" class="field-label">Athlete</label>
+            <select id="photo-athlete-select" class="select-control">
+              <option value="Demetrious">Demetrious</option>
+              <option value="Wife">Wife</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="photo-file-input" class="field-label">Progress Photo</label>
+            <input id="photo-file-input" type="file" accept="image/*" class="input-control" />
+          </div>
+
+          <div>
+            <button type="button" id="upload-photo-btn" class="btn btn-primary btn-full-mobile">
+              Save Photo
+            </button>
+          </div>
+        </div>
+
+        <p id="photo-empty-msg" class="section-subtitle" style="margin-top: 14px;">
+          No progress photos saved yet for this athlete.
+        </p>
+        <div id="photo-gallery" class="photo-grid"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header-flex">
+          <div>
+            <h2 class="section-title">AI Visual Progress Audit</h2>
+            <p class="section-subtitle">Analyze up to your 2 most recent photos for physique &amp; programming adjustments.</p>
+          </div>
+          <button type="button" id="run-audit-btn" class="btn btn-success btn-full-mobile">
+            Run AI Visual Audit
+          </button>
+        </div>
+        <div id="audit-output" class="audit-box">Upload at least one photo and click "Run AI Visual Audit" to receive Gemini coaching feedback.</div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: HISTORY ==================== -->
+    <section id="view-history" class="hidden">
+      <div class="card">
+        <h2 class="section-title">Best Lifts &amp; PRs</h2>
+        <p class="section-subtitle">Automatically calculated from your logged actual weights.</p>
+        <div id="pr-grid" class="pr-grid"></div>
+      </div>
+
+      <div>
+        <h2 class="section-title" style="margin-bottom: 12px;">Logged Sessions</h2>
+        <div id="history-list"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== GYM EQUIPMENT MODAL ==================== -->
+  <div id="equipment-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="equipment-modal-title">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <div>
+          <h2 id="equipment-modal-title" class="section-title" style="font-size: 17px;">Exact Gym Equipment Inventory</h2>
+          <p class="section-subtitle">Strictly enforced by the Gemini AI Coach for every workout.</p>
+        </div>
+        <button type="button" id="close-equipment-btn" class="btn btn-secondary" style="min-height: 36px; padding: 6px 12px;">Close</button>
+      </div>
+      <div class="modal-body">
+        <div class="equip-group">
+          <div class="equip-group-title">Free Weights &amp; Benches</div>
+          <p style="font-size: 13px; color: #cbd5e1;">UMAX round rubber dumbbells (5&ndash;75 lbs on Hoist rack) &amp; adjustable incline/flat/decline benches.</p>
+        </div>
+        <div class="equip-group">
+          <div class="equip-group-title">Smith Machine (No Free-Standing Barbell Racks)</div>
+          <p style="font-size: 13px; color: #cbd5e1;">Hoist Smith Machine with built-in multi-grip pull-up bar, Olympic plates, and adjustable bench.</p>
+        </div>
+        <div class="equip-group">
+          <div class="equip-group-title">Hoist ROC-IT Selectorized Machines</div>
+          <p style="font-size: 13px; color: #cbd5e1;">Hoist ROC-IT Chest Press, Mid Row, Lat Pulldown, Leg Press, and Shoulder Press.</p>
+        </div>
+        <div class="equip-group">
+          <div class="equip-group-title">Cable Stations</div>
+          <p style="font-size: 13px; color: #cbd5e1;">Hoist 4-Stack Multi-Jungle Cable Tower (Lat Pulldown, Seated Low Row, High/Low Pulleys with straight bar, V-bar, rope, and single handles) + Hoist Dual-Pulley Functional Trainer.</p>
+        </div>
+        <div class="equip-group">
+          <div class="equip-group-title">Cardio Row</div>
+          <p style="font-size: 13px; color: #cbd5e1;">TRUE Fitness Treadmills, TRUE Fitness Ellipticals, and StairMaster StepMill.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== WORKOUT CARD PREVIEW MODAL ==================== -->
+  <div id="card-preview-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="card-preview-title">
+    <div class="modal-dialog" style="max-width: 720px;">
+      <div class="modal-header">
+        <div>
+          <h2 id="card-preview-title" class="section-title" style="font-size: 17px;">Workout Card Preview</h2>
+          <p class="section-subtitle">Tap Download, Share/Save, Open Full Image, or press &amp; hold the card to save to Photos.</p>
+        </div>
+        <button type="button" id="close-preview-btn" class="btn btn-secondary" style="min-height: 36px; padding: 6px 12px;">Close</button>
+      </div>
+      <div class="modal-body">
+        <img id="card-preview-img" class="preview-img" src="" alt="Downloadable Workout Card" />
+      </div>
+      <div class="modal-footer">
+        <span id="card-preview-filename" style="font-size: 12px; color: var(--text-secondary);"></span>
+        <div style="display: flex; flex-wrap: wrap; gap: 8px;">
+          <button type="button" id="modal-share-png-btn" class="btn btn-success">Share / Save</button>
+          <button type="button" id="modal-open-png-btn" class="btn btn-secondary">Open Full Image</button>
+          <button type="button" id="modal-download-png-btn" class="btn btn-primary">Download PNG</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MOBILE BOTTOM NAVIGATION ==================== -->
+  <nav class="bottom-nav" aria-label="Mobile Navigation">
+    <button type="button" id="mobile-tab-today" class="bottom-nav-btn active">Today</button>
+    <button type="button" id="mobile-tab-photos" class="bottom-nav-btn">Photos</button>
+    <button type="button" id="mobile-tab-history" class="bottom-nav-btn">History</button>
+  </nav>
+
+  <!-- ==================== APPLICATION SCRIPT ==================== -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // =========================================================================
+    // 1. CONSTANTS & CONFIGURATION
+    // =========================================================================
+    const GEMINI_API_KEY = ""; // Provided at runtime by environment
+    const GEMINI_MODEL = "gemini-3-flash-preview";
+    const GEMINI_URL = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${GEMINI_API_KEY}`;
+    const LOCAL_STORAGE_KEY = "iron_protocol_fullgym_v3";
+
+    const SYSTEM_INSTRUCTION = `You are the elite coaching logic engine for the Iron Protocol fitness app. Generate precise, progressive workouts for two athletes: Demetrious and his Wife, strictly using ONLY the exact gym equipment listed below.
+
+EXACT GYM EQUIPMENT INVENTORY (STRICTLY USE ONLY THESE):
+1. Free Weights & Benches: UMAX round rubber dumbbells (5–75 lbs on the Hoist rack) and adjustable incline/flat/decline benches.
+2. Smith Machine: Hoist Smith Machine with built-in multi-grip pull-up bar, Olympic plates, and adjustable bench. DO NOT prescribe free-standing barbell racks or free barbells—always use the Hoist Smith Machine for barbell-style movements.
+3. Hoist ROC-IT Selectorized Machines: Hoist ROC-IT Chest Press, Hoist ROC-IT Mid Row, Hoist ROC-IT Lat Pulldown, Hoist ROC-IT Leg Press, and Hoist ROC-IT Shoulder Press.
+4. Cable Stations: Hoist 4-Stack Multi-Jungle Cable Tower (Lat Pulldown, Seated Low Row, High/Low Pulleys with straight bar, V-bar, rope, and single-handle attachments for tricep pushdowns, overhead cable extensions, face pulls, bicep curls, cable flyes) + Hoist Dual-Pulley Functional Trainer.
+5. Cardio Row: TRUE Fitness Treadmills, TRUE Fitness Ellipticals, and StairMaster StepMill.
+
+ATHLETE 1: DEMETRIOUS (Husband — Mass Builder / Hardgainer Protocol)
+- Goal: Hypertrophy and progressive overload using Hoist ROC-IT machines, Hoist Smith Machine, cables, and UMAX dumbbells (5–75 lbs).
+- Post-Workout: Mandatory 1,000-calorie Hardgainer shake (Milk, Oats, Peanut Butter).
+
+ATHLETE 2: WIFE (Arm Sculpting & Core Stability)
+- Goal: High-rep tricep, shoulder, and bicep sculpting (12–20 reps), posture work (cable face pulls, Hoist ROC-IT Mid Row), and lower-body toning.
+- STRICT INJURY CONSTRAINT: History of sciatica. STRICTLY NO PLANKS and NO Plank-to-Downward-Dog. All core stabilization MUST use Dead Bugs.
+
+RULES:
+- Rotate exercises and angles so sessions stay fresh and avoid repeating the exact lifts from recent sessions.
+- Include a 5-minute dynamic warmup (e.g., TRUE Treadmill walk, arm circles, cable/banded pull-aparts, bodyweight squats/lunges).
+- Return ONLY valid JSON matching the exact schema. Do not include markdown fences or commentary.`;
+
+    const WORKOUT_SCHEMA = {
+      type: "OBJECT",
+      properties: {
+        workoutName: { type: "STRING" },
+        focus: { type: "STRING" },
+        warmup: { type: "ARRAY", items: { type: "STRING" } },
+        blocks: {
+          type: "ARRAY",
+          items: {
+            type: "OBJECT",
+            properties: {
+              blockName: { type: "STRING" },
+              demetrious: {
+                type: "OBJECT",
+                properties: {
+                  exercise: { type: "STRING" },
+                  weight: { type: "STRING" },
+                  reps: { type: "STRING" },
+                  notes: { type: "STRING" }
+                },
+                required: ["exercise", "weight", "reps", "notes"]
+              },
+              wife: {
+                type: "OBJECT",
+                properties: {
+                  exercise: { type: "STRING" },
+                  weight: { type: "STRING" },
+                  reps: { type: "STRING" },
+                  notes: { type: "STRING" }
+                },
+                required: ["exercise", "weight", "reps", "notes"]
+              }
+            },
+            required: ["blockName", "demetrious", "wife"]
+          }
+        },
+        postWorkoutMission: { type: "ARRAY", items: { type: "STRING" } }
+      },
+      required: ["workoutName", "focus", "warmup", "blocks", "postWorkoutMission"]
+    };
+
+    // Pre-seeded July baseline sessions (only used if history is empty; NEVER used for today)
+    const SEED_HISTORY_SESSIONS = [
+      {
+        date: "2026-07-08",
+        workoutName: "Workout B (Baseline)",
+        focus: "Posterior Chain & Upper Chest",
+        completed: true,
+        warmup: ["Arm Circles (20 fwd/back)", "Banded Pull-Aparts (2x15)", "Bodyweight Good Mornings (15 reps)"],
+        blocks: [
+          {
+            blockName: "Block 1: Posterior Chain",
+            demetrious: { exercise: "Heavy Dumbbell RDLs", weight: "52.5 lbs", reps: "3 x 10", notes: "Controlled hinge" },
+            demetriousDone: true, demetriousActual: "52.5",
+            wife: { exercise: "Dumbbell RDLs + Dead Bugs", weight: "15 lbs", reps: "3 x 12 + 10/side", notes: "Sciatica-safe core" },
+            wifeDone: true, wifeActual: "15"
+          },
+          {
+            blockName: "Block 2: Upper Chest & Triceps",
+            demetrious: { exercise: "Incline Dumbbell Press", weight: "42.5 lbs", reps: "3 x 8-10", notes: "Full stretch" },
+            demetriousDone: true, demetriousActual: "42.5",
+            wife: { exercise: "Tricep Kickbacks", weight: "10 lbs", reps: "3 x 15-20", notes: "High-rep sculpting" },
+            wifeDone: true, wifeActual: "10"
+          },
+          {
+            blockName: "Block 3: Back Rows",
+            demetrious: { exercise: "Chest-Supported Incline Row", weight: "52.5 lbs", reps: "3 x 10", notes: "Squeeze lats" },
+            demetriousDone: true, demetriousActual: "52.5",
+            wife: { exercise: "Supported Single-Arm Row", weight: "20 lbs", reps: "3 x 12", notes: "20 lb milestone" },
+            wifeDone: true, wifeActual: "20"
+          }
+        ],
+        postWorkoutMission: ["Demetrious: 1,000-calorie shake (Milk, Oats, Peanut Butter).", "High-protein dinner & hydration."]
+      },
+      {
+        date: "2026-07-13",
+        workoutName: "Workout A (Baseline)",
+        focus: "Front Load, Floor Ops & Bilateral Pulls",
+        completed: true,
+        warmup: ["Arm Circles (20 fwd/back)", "Banded Pull-Aparts (2x15)", "Bodyweight Squats (15 reps)"],
+        blocks: [
+          {
+            blockName: "Block 1: Quads & Core",
+            demetrious: { exercise: "Double Dumbbell Front Squats", weight: "60 lbs", reps: "3 x 10", notes: "Controlled tempo" },
+            demetriousDone: true, demetriousActual: "60",
+            wife: { exercise: "Dumbbell Sumo Squats + Dead Bugs", weight: "20 lbs", reps: "3 x 12 + 10/side", notes: "Sciatica-safe core" },
+            wifeDone: true, wifeActual: "20"
+          },
+          {
+            blockName: "Block 2: Push & Triceps",
+            demetrious: { exercise: "Dumbbell Floor Press", weight: "45 lbs", reps: "3 x 8-10", notes: "Pause elbows on floor" },
+            demetriousDone: true, demetriousActual: "45",
+            wife: { exercise: "Floor Skullcrushers", weight: "10 lbs", reps: "3 x 15", notes: "High-rep tricep sculpting" },
+            wifeDone: true, wifeActual: "10"
+          },
+          {
+            blockName: "Block 3: Back Pulls",
+            demetrious: { exercise: "Two-Arm Bent-Over Dumbbell Rows", weight: "70 lbs", reps: "3 x 10", notes: "Squeeze lats" },
+            demetriousDone: true, demetriousActual: "70",
+            wife: { exercise: "Two-Arm Bent-Over Rows", weight: "30 lbs", reps: "3 x 12", notes: "Flat back" },
+            wifeDone: true, wifeActual: "30"
+          }
+        ],
+        postWorkoutMission: ["Demetrious: 1,000-calorie shake (Milk, Oats, Peanut Butter).", "High-protein dinner & hydration."]
+      },
+      {
+        date: "2026-07-15",
+        workoutName: "Workout B (Baseline)",
+        focus: "Posterior Chain, Upper Chest & Drop Sets",
+        completed: true,
+        warmup: ["Arm Circles (20 fwd/back)", "Banded Pull-Aparts (2x15)", "Bodyweight Good Mornings (15 reps)"],
+        blocks: [
+          {
+            blockName: "Block 1: Hinge & Core",
+            demetrious: { exercise: "B-Stance Dumbbell RDLs", weight: "52.5 lbs", reps: "3 x 8-10/leg", notes: "Kickstand stance" },
+            demetriousDone: true, demetriousActual: "52.5",
+            wife: { exercise: "B-Stance Dumbbell RDLs + Dead Bugs", weight: "15 lbs", reps: "3 x 10/leg + 10/side", notes: "Flat back" },
+            wifeDone: true, wifeActual: "15"
+          },
+          {
+            blockName: "Block 2: Upper Chest & Triceps",
+            demetrious: { exercise: "Incline Dumbbell Flyes to Press", weight: "35 lbs", reps: "3 x 8+8", notes: "Mechanical drop set" },
+            demetriousDone: true, demetriousActual: "35",
+            wife: { exercise: "Overhead Dumbbell Extensions", weight: "15 lbs", reps: "3 x 15", notes: "Long head tricep focus" },
+            wifeDone: true, wifeActual: "15"
+          },
+          {
+            blockName: "Block 3: Back & Arms",
+            demetrious: { exercise: "Dumbbell Pullovers", weight: "52.5 lbs", reps: "3 x 10", notes: "Full lat stretch" },
+            demetriousDone: true, demetriousActual: "52.5",
+            wife: { exercise: "Dumbbell Pullovers + Cross-Body Curls", weight: "15 lbs", reps: "3 x 12 + 15", notes: "Controlled arc" },
+            wifeDone: true, wifeActual: "15"
+          }
+        ],
+        postWorkoutMission: ["Demetrious: 1,000-calorie shake (Milk, Oats, Peanut Butter).", "Stretch hamstrings and triceps."]
+      },
+      {
+        date: "2026-07-17",
+        workoutName: "Workout C (Baseline)",
+        focus: "Quads, Back Thickness & Arms",
+        completed: true,
+        warmup: ["Arm Circles (20 fwd/back)", "Banded Pull-Aparts (2x15)", "Bodyweight Reverse Lunges (10/leg)"],
+        blocks: [
+          {
+            blockName: "Block 1: Quads & Core",
+            demetrious: { exercise: "Bulgarian Split Squats", weight: "35 lbs", reps: "3 x 8-10/leg", notes: "3-second negative" },
+            demetriousDone: true, demetriousActual: "35",
+            wife: { exercise: "Dumbbell Reverse Lunges + Dead Bugs", weight: "15 lbs", reps: "3 x 10/leg + 10/side", notes: "Chest tall" },
+            wifeDone: true, wifeActual: "15"
+          },
+          {
+            blockName: "Block 2: Back Thickness",
+            demetrious: { exercise: "Gorilla Rows", weight: "52.5 lbs", reps: "3 x 10/arm", notes: "Anti-rotation core" },
+            demetriousDone: true, demetriousActual: "52.5",
+            wife: { exercise: "Supported Single-Arm Row", weight: "20 lbs", reps: "3 x 12", notes: "20 lb milestone" },
+            wifeDone: true, wifeActual: "20"
+          },
+          {
+            blockName: "Block 3: Arms & Shoulders",
+            demetrious: { exercise: "Overhead Tricep Extensions", weight: "45 lbs", reps: "3 x 10", notes: "Strict lockout" },
+            demetriousDone: true, demetriousActual: "45",
+            wife: { exercise: "Seated Arnold Press", weight: "12.5 lbs", reps: "3 x 10", notes: "Controlled rotation" },
+            wifeDone: true, wifeActual: "12.5"
+          }
+        ],
+        postWorkoutMission: ["Demetrious: 1,000-calorie shake (Milk, Oats, Peanut Butter).", "Weekend recovery & hydration."]
+      }
+    ];
+
+    // =========================================================================
+    // 2. DATE & STATE MANAGEMENT
+    // =========================================================================
+    function getLocalDateString() {
+      try {
+        return new Intl.DateTimeFormat("en-CA", {
+          timeZone: "America/Los_Angeles",
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit"
+        }).format(new Date());
+      } catch (_) {
+        const d = new Date();
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      }
+    }
+
+    let currentDate = getLocalDateString();
+    let activeTab = "today";
+    let showPromptView = true;
+    let workoutsByDate = {};
+    let photosList = [];
+    let expandedHistoryDates = new Set();
+    let syncTimer = null;
+    let lastPreviewDataUrl = "";
+    let lastPreviewBlob = null;
+    let lastPreviewBlobUrl = "";
+    let lastPreviewFilename = "";
+    let currentUser = null;
+    const appId = typeof __app_id !== "undefined" ? __app_id : "iron-protocol-app";
+    let db = null;
+    let auth = null;
+
+    // =========================================================================
+    // 3. UI HELPERS & ALERTS
+    // =========================================================================
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function showAlert(message, type = "info") {
+      const banner = document.getElementById("alert-banner");
+      const text = document.getElementById("alert-text");
+      if (!banner || !text) return;
+      banner.className = `alert-banner ${type}`;
+      text.textContent = message;
+      banner.classList.remove("hidden");
+    }
+
+    function hideAlert() {
+      const banner = document.getElementById("alert-banner");
+      if (banner) banner.classList.add("hidden");
+    }
+
+    // =========================================================================
+    // 4. LOCAL STORAGE & FIREBASE FIRESTORE SYNC
+    // =========================================================================
+    function loadLocalState() {
+      try {
+        const raw = localStorage.getItem(LOCAL_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed.workoutsByDate === "object" && parsed.workoutsByDate !== null) {
+            workoutsByDate = parsed.workoutsByDate;
+          }
+          if (parsed && Array.isArray(parsed.photosList)) {
+            photosList = parsed.photosList;
+          }
+        }
+      } catch (err) {
+        console.warn("Could not read localStorage:", err);
+      }
+
+      // Seed historical July baselines if no history exists (never seeds today)
+      if (Object.keys(workoutsByDate).length === 0) {
+        SEED_HISTORY_SESSIONS.forEach(session => {
+          workoutsByDate[session.date] = JSON.parse(JSON.stringify(session));
+        });
+        saveLocalState();
+      }
+
+      showPromptView = !workoutsByDate[currentDate];
+    }
+
+    function saveLocalState() {
+      try {
+        localStorage.setItem(
+          LOCAL_STORAGE_KEY,
+          JSON.stringify({ workoutsByDate, photosList })
+        );
+      } catch (err) {
+        console.warn("Could not write localStorage:", err);
+      }
+    }
+
+    async function initFirebase() {
+      try {
+        if (typeof __firebase_config === "undefined" || !__firebase_config) return;
+        const firebaseConfig = JSON.parse(__firebase_config);
+        const app = initializeApp(firebaseConfig);
+        auth = getAuth(app);
+        db = getFirestore(app);
+
+        if (typeof __initial_auth_token !== "undefined" && __initial_auth_token) {
+          const cred = await signInWithCustomToken(auth, __initial_auth_token);
+          currentUser = cred.user;
+        } else {
+          const cred = await signInAnonymously(auth);
+          currentUser = cred.user;
+        }
+
+        if (!currentUser) return;
+
+        const workoutsCol = collection(db, "artifacts", appId, "users", currentUser.uid, "workouts");
+        onSnapshot(
+          workoutsCol,
+          snapshot => {
+            let changed = false;
+            snapshot.forEach(docSnap => {
+              const data = docSnap.data();
+              if (data && data.date) {
+                workoutsByDate[data.date] = data;
+                changed = true;
+              }
+            });
+            if (changed) {
+              saveLocalState();
+              if (activeTab === "today") renderTodayTab();
+              if (activeTab === "history") renderHistoryTab();
+            }
+          },
+          err => console.warn("Workouts listener warning:", err)
+        );
+
+        const photosCol = collection(db, "artifacts", appId, "users", currentUser.uid, "photos");
+        onSnapshot(
+          photosCol,
+          snapshot => {
+            const cloudPhotos = [];
+            snapshot.forEach(docSnap => {
+              const data = docSnap.data();
+              if (data && data.id) cloudPhotos.push(data);
+            });
+            if (cloudPhotos.length > 0) {
+              cloudPhotos.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+              photosList = cloudPhotos;
+              saveLocalState();
+              if (activeTab === "photos") renderPhotosTab();
+            }
+          },
+          err => console.warn("Photos listener warning:", err)
+        );
+      } catch (err) {
+        console.warn("Firebase cloud sync unavailable, using local storage:", err);
+      }
+    }
+
+    function persistWorkout(dateKey, immediate = false) {
+      saveLocalState();
+      if (!db || !currentUser || !workoutsByDate[dateKey]) return;
+
+      const writeDoc = async () => {
+        try {
+          const ref = doc(db, "artifacts", appId, "users", currentUser.uid, "workouts", dateKey);
+          await setDoc(ref, workoutsByDate[dateKey], { merge: true });
+        } catch (err) {
+          console.warn("Cloud workout sync failed:", err);
+        }
+      };
+
+      clearTimeout(syncTimer);
+      if (immediate) {
+        writeDoc();
+      } else {
+        syncTimer = setTimeout(writeDoc, 450);
+      }
+    }
+
+    async function persistPhotoToCloud(photoEntry) {
+      saveLocalState();
+      if (!db || !currentUser) return;
+      try {
+        const ref = doc(db, "artifacts", appId, "users", currentUser.uid, "photos", photoEntry.id);
+        await setDoc(ref, photoEntry);
+      } catch (err) {
+        console.warn("Cloud photo sync failed:", err);
+      }
+    }
+
+    async function deletePhotoFromCloud(id) {
+      photosList = photosList.filter(p => p.id !== id);
+      saveLocalState();
+      if (!db || !currentUser) return;
+      try {
+        const ref = doc(db, "artifacts", appId, "users", currentUser.uid, "photos", id);
+        await deleteDoc(ref);
+      } catch (err) {
+        console.warn("Cloud photo delete failed:", err);
+      }
+    }
+
+    // =========================================================================
+    // 5. NAVIGATION & MIDNIGHT DATE ROLLOVER
+    // =========================================================================
+    function switchTab(tab) {
+      activeTab = tab;
+      ["today", "photos", "history"].forEach(t => {
+        document.getElementById(`view-${t}`).classList.toggle("hidden", t !== tab);
+        document.getElementById(`top-tab-${t}`).classList.toggle("active", t === tab);
+        document.getElementById(`mobile-tab-${t}`).classList.toggle("active", t === tab);
+      });
+
+      if (tab === "today") renderTodayTab();
+      if (tab === "photos") renderPhotosTab();
+      if (tab === "history") renderHistoryTab();
+    }
+
+    function checkDateRollover() {
+      const latestDate = getLocalDateString();
+      if (latestDate !== currentDate) {
+        currentDate = latestDate;
+        showPromptView = !workoutsByDate[currentDate];
+        renderTodayTab();
+        showAlert(`New day detected (${currentDate}). Ready to generate today's workout!`, "info");
+      }
+    }
+
+    // =========================================================================
+    // 6. TAB 1: TODAY RENDERING & PROGRESS
+    // =========================================================================
+    function updateSessionProgress() {
+      const workout = workoutsByDate[currentDate];
+      if (!workout || !Array.isArray(workout.blocks)) return;
+      const total = workout.blocks.length * 2;
+      let done = 0;
+      workout.blocks.forEach(b => {
+        if (b.demetriousDone) done++;
+        if (b.wifeDone) done++;
+      });
+      const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+      document.getElementById("progress-text").textContent = `${pct}% (${done}/${total})`;
+      document.getElementById("progress-fill").style.width = `${pct}%`;
+    }
+
+    function renderTodayTab() {
+      try {
+        const workout = workoutsByDate[currentDate] || null;
+        const generatorPanel = document.getElementById("generator-panel");
+        const activeView = document.getElementById("active-workout-view");
+        const headerPromptBtn = document.getElementById("header-prompt-btn");
+        const returnBtn = document.getElementById("return-to-workout-btn");
+        const genBtn = document.getElementById("generate-submit-btn");
+
+        document.getElementById("prompt-date-chip").textContent = currentDate;
+        document.getElementById("today-date-display").textContent = currentDate;
+
+        const showingActive = Boolean(workout) && !showPromptView;
+        generatorPanel.classList.toggle("hidden", showingActive);
+        activeView.classList.toggle("hidden", !showingActive);
+        headerPromptBtn.classList.toggle("hidden", !showingActive);
+        returnBtn.classList.toggle("hidden", !workout || showingActive);
+        genBtn.textContent = workout ? "Generate New Workout" : "Generate Today's Workout";
+
+        if (!showingActive || !workout) return;
+
+        document.getElementById("workout-title").textContent = workout.workoutName || "Today's Workout";
+        document.getElementById("workout-focus").textContent = workout.focus || "";
+
+        const statusChip = document.getElementById("workout-status-chip");
+        statusChip.textContent = workout.completed ? "Completed" : `Active • ${currentDate}`;
+        statusChip.className = `chip ${workout.completed ? "chip-emerald" : "chip-blue"}`;
+
+        const completionBanner = document.getElementById("completion-banner");
+        completionBanner.classList.toggle("hidden", !workout.completed);
+
+        const completeBtn = document.getElementById("complete-workout-btn");
+        completeBtn.textContent = workout.completed ? "Update Logged Session" : "Complete & Log";
+
+        // Warmup
+        const warmupList = document.getElementById("warmup-list");
+        warmupList.innerHTML = (workout.warmup || [])
+          .map(item => `<li>${escapeHtml(item)}</li>`)
+          .join("");
+
+        // Blocks
+        const blocksList = document.getElementById("blocks-list");
+        blocksList.innerHTML = (workout.blocks || [])
+          .map((block, bIdx) => `
+            <div class="block-card">
+              <div class="block-header">${escapeHtml(block.blockName)}</div>
+
+              <div class="athlete-row ${block.demetriousDone ? "done" : ""}">
+                <input
+                  type="checkbox"
+                  class="checkbox-input"
+                  data-action="toggle-set"
+                  data-block="${bIdx}"
+                  data-athlete="demetrious"
+                  ${block.demetriousDone ? "checked" : ""}
+                  aria-label="Mark Demetrious set complete"
+                />
+                <div class="athlete-content">
+                  <div>
+                    <span class="athlete-tag demetrious">Demetrious</span>
+                    <div class="exercise-name">${escapeHtml(block.demetrious?.exercise)}</div>
+                    <div class="exercise-notes">${escapeHtml(block.demetrious?.notes)}</div>
+                  </div>
+                  <div class="target-pill">
+                    <span class="target-weight">${escapeHtml(block.demetrious?.weight)}</span>
+                    <span class="target-reps">${escapeHtml(block.demetrious?.reps)}</span>
+                  </div>
+                  <div class="actual-input-wrap">
+                    <label>Actual (lbs)</label>
+                    <input
+                      type="number"
+                      step="any"
+                      class="actual-input"
+                      data-action="actual-weight"
+                      data-block="${bIdx}"
+                      data-athlete="demetrious"
+                      value="${escapeHtml(block.demetriousActual || "")}"
+                      placeholder="lbs"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div class="athlete-row ${block.wifeDone ? "done" : ""}">
+                <input
+                  type="checkbox"
+                  class="checkbox-input"
+                  data-action="toggle-set"
+                  data-block="${bIdx}"
+                  data-athlete="wife"
+                  ${block.wifeDone ? "checked" : ""}
+                  aria-label="Mark Wife set complete"
+                />
+                <div class="athlete-content">
+                  <div>
+                    <span class="athlete-tag wife">Wife</span>
+                    <div class="exercise-name">${escapeHtml(block.wife?.exercise)}</div>
+                    <div class="exercise-notes">${escapeHtml(block.wife?.notes)}</div>
+                  </div>
+                  <div class="target-pill">
+                    <span class="target-weight">${escapeHtml(block.wife?.weight)}</span>
+                    <span class="target-reps">${escapeHtml(block.wife?.reps)}</span>
+                  </div>
+                  <div class="actual-input-wrap">
+                    <label>Actual (lbs)</label>
+                    <input
+                      type="number"
+                      step="any"
+                      class="actual-input"
+                      data-action="actual-weight"
+                      data-block="${bIdx}"
+                      data-athlete="wife"
+                      value="${escapeHtml(block.wifeActual || "")}"
+                      placeholder="lbs"
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+          `)
+          .join("");
+
+        // Post-workout
+        const postList = document.getElementById("postworkout-list");
+        postList.innerHTML = (workout.postWorkoutMission || [])
+          .map(item => `<li>${escapeHtml(item)}</li>`)
+          .join("");
+
+        updateSessionProgress();
+      } catch (err) {
+        console.error("renderTodayTab error:", err);
+      }
+    }
+
+    // =========================================================================
+    // 7. GEMINI API CLIENT
+    // =========================================================================
+    async function callGemini(payload) {
+      const res = await fetch(GEMINI_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data?.error?.message || `Gemini API returned HTTP ${res.status}`);
+      }
+      return data;
+    }
+
+    function parseAndValidateWorkoutJson(rawText) {
+      if (!rawText) throw new Error("Empty response from Gemini.");
+      const cleaned = rawText.replace(/^```json\s*/i, "").replace(/```$/i, "").trim();
+      const parsed = JSON.parse(cleaned);
+      if (!parsed.workoutName || !Array.isArray(parsed.blocks) || parsed.blocks.length === 0) {
+        throw new Error("Workout payload missing required blocks.");
+      }
+      parsed.blocks = parsed.blocks.map(b => ({
+        ...b,
+        demetriousDone: false,
+        demetriousActual: "",
+        wifeDone: false,
+        wifeActual: ""
+      }));
+      return parsed;
+    }
+
+    // =========================================================================
+    // 8. ACTIONS: GENERATE, COMPLETE & DOWNLOAD WORKOUT PNG CARDS
+    // =========================================================================
+    function wrapCanvasText(ctx, text, maxWidth) {
+      const words = String(text || "").split(/\s+/).filter(Boolean);
+      const lines = [];
+      let currentLine = "";
+      for (const word of words) {
+        const testLine = currentLine ? `${currentLine} ${word}` : word;
+        if (ctx.measureText(testLine).width > maxWidth && currentLine) {
+          lines.push(currentLine);
+          currentLine = word;
+        } else {
+          currentLine = testLine;
+        }
+      }
+      if (currentLine) lines.push(currentLine);
+      return lines.length ? lines : [""];
+    }
+
+    function drawRoundedRect(ctx, x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath();
+    }
+
+    function renderWorkoutCardPng(session, athleteKey) {
+      const isHusband = athleteKey === "demetrious";
+      const accent = isHusband ? "#3b82f6" : "#f43f5e";
+      const accentSoft = isHusband ? "rgba(59, 130, 246, 0.18)" : "rgba(244, 63, 94, 0.18)";
+      const badgeText = isHusband ? "DEMETRIOUS — MASS BUILDER" : "WIFE — ARM SCULPTING & CORE";
+
+      const W = 1080;
+      const PAD = 48;
+      const INNER_W = W - PAD * 2;
+      const FONT = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
+
+      // Measure pass using offscreen canvas
+      const measureCanvas = document.createElement("canvas");
+      const mCtx = measureCanvas.getContext("2d");
+
+      const warmupItems = Array.isArray(session.warmup) ? session.warmup : [];
+      const blocks = Array.isArray(session.blocks) ? session.blocks : [];
+      const missionItems = (Array.isArray(session.postWorkoutMission) ? session.postWorkoutMission : []).filter(item => {
+        const lower = String(item).toLowerCase();
+        if (!isHusband && lower.includes("1,000-calorie")) return false;
+        return true;
+      });
+      if (isHusband && !missionItems.some(m => String(m).toLowerCase().includes("1,000"))) {
+        missionItems.unshift("Mandatory 1,000-calorie Hardgainer shake (Milk, Oats, Peanut Butter).");
+      }
+
+      // Calculate exact heights so nothing clips or overlaps
+      mCtx.font = `700 28px ${FONT}`;
+      const focusLines = wrapCanvasText(mCtx, session.focus || "", INNER_W - 48);
+      const headerH = 215 + focusLines.length * 36;
+
+      mCtx.font = `500 24px ${FONT}`;
+      let warmupH = 82;
+      const wrappedWarmup = warmupItems.map(item => {
+        const lines = wrapCanvasText(mCtx, `•  ${item}`, INNER_W - 64);
+        warmupH += lines.length * 34 + 10;
+        return lines;
+      });
+
+      const blockLayouts = blocks.map((b, idx) => {
+        const ath = b[athleteKey] || {};
+        mCtx.font = `800 30px ${FONT}`;
+        const exLines = wrapCanvasText(mCtx, ath.exercise || "Exercise", INNER_W - 72);
+        mCtx.font = `500 23px ${FONT}`;
+        const noteLines = ath.notes ? wrapCanvasText(mCtx, ath.notes, INNER_W - 72) : [];
+        const h = 112 + exLines.length * 38 + (noteLines.length ? noteLines.length * 32 + 14 : 0) + 54;
+        return {
+          blockName: b.blockName || `Block ${idx + 1}`,
+          exerciseLines: exLines,
+          noteLines,
+          weight: ath.weight || "Moderate",
+          reps: ath.reps || "",
+          actual: b[`${athleteKey}Actual`] || "",
+          done: Boolean(b[`${athleteKey}Done`]),
+          height: h
+        };
+      });
+
+      mCtx.font = `500 24px ${FONT}`;
+      let missionH = 82;
+      const wrappedMission = missionItems.map(item => {
+        const lines = wrapCanvasText(mCtx, `•  ${item}`, INNER_W - 64);
+        missionH += lines.length * 34 + 10;
+        return lines;
+      });
+
+      const totalH =
+        PAD + headerH + 24 +
+        warmupH + 24 +
+        blockLayouts.reduce((acc, bl) => acc + bl.height + 20, 0) +
+        missionH + 64 + PAD;
+
+      const canvas = document.createElement("canvas");
+      canvas.width = W;
+      canvas.height = Math.ceil(totalH);
+      const ctx = canvas.getContext("2d");
+
+      // Background
+      ctx.fillStyle = "#090d16";
+      ctx.fillRect(0, 0, W, canvas.height);
+
+      let y = PAD;
+
+      // 1. Header Card
+      drawRoundedRect(ctx, PAD, y, INNER_W, headerH, 24);
+      ctx.fillStyle = "#161f30";
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = accent;
+      ctx.stroke();
+
+      // Top Brand + Date
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = `800 22px ${FONT}`;
+      ctx.fillText("IRON PROTOCOL", PAD + 28, y + 46);
+      const dateLabel = session.date || currentDate;
+      const dateW = ctx.measureText(dateLabel).width;
+      ctx.fillText(dateLabel, PAD + INNER_W - 28 - dateW, y + 46);
+
+      // Athlete Badge
+      ctx.font = `800 20px ${FONT}`;
+      const badgeW = ctx.measureText(badgeText).width + 36;
+      drawRoundedRect(ctx, PAD + 28, y + 66, badgeW, 40, 20);
+      ctx.fillStyle = accentSoft;
+      ctx.fill();
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.fillStyle = isHusband ? "#93c5fd" : "#fda4af";
+      ctx.fillText(badgeText, PAD + 46, y + 93);
+
+      // Workout Name
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = `800 40px ${FONT}`;
+      ctx.fillText(session.workoutName || "Today's Workout", PAD + 28, y + 152);
+
+      // Focus
+      ctx.fillStyle = "#cbd5e1";
+      ctx.font = `600 26px ${FONT}`;
+      let fy = y + 192;
+      focusLines.forEach(line => {
+        ctx.fillText(line, PAD + 28, fy);
+        fy += 36;
+      });
+
+      // Gym Badge
+      ctx.fillStyle = "#64748b";
+      ctx.font = `600 18px ${FONT}`;
+      ctx.fillText("Hoist Gym • ROC-IT • Smith • Cables • DBs 5–75 lb • Cardio", PAD + 28, y + headerH - 18);
+
+      y += headerH + 24;
+
+      // 2. Warmup Card
+      drawRoundedRect(ctx, PAD, y, INNER_W, warmupH, 20);
+      ctx.fillStyle = "#111827";
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = "#243045";
+      ctx.stroke();
+
+      ctx.fillStyle = "#93c5fd";
+      ctx.font = `800 22px ${FONT}`;
+      ctx.fillText("WARMUP (5 MINUTES)", PAD + 28, y + 44);
+
+      ctx.fillStyle = "#e2e8f0";
+      ctx.font = `500 24px ${FONT}`;
+      let wy = y + 84;
+      wrappedWarmup.forEach(lines => {
+        lines.forEach(line => {
+          ctx.fillText(line, PAD + 28, wy);
+          wy += 34;
+        });
+        wy += 10;
+      });
+
+      y += warmupH + 24;
+
+      // 3. Exercise Blocks
+      blockLayouts.forEach(bl => {
+        drawRoundedRect(ctx, PAD, y, INNER_W, bl.height, 20);
+        ctx.fillStyle = "#161f30";
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = bl.done ? "#10b981" : "#243045";
+        ctx.stroke();
+
+        // Block header strip
+        ctx.fillStyle = "#1e293b";
+        drawRoundedRect(ctx, PAD + 2, y + 2, INNER_W - 4, 52, 18);
+        ctx.fill();
+
+        ctx.fillStyle = "#94a3b8";
+        ctx.font = `800 20px ${FONT}`;
+        ctx.fillText(bl.blockName.toUpperCase(), PAD + 28, y + 36);
+
+        if (bl.done) {
+          const doneLabel = "✓ DONE";
+          ctx.fillStyle = "#10b981";
+          const dw = ctx.measureText(doneLabel).width;
+          ctx.fillText(doneLabel, PAD + INNER_W - 28 - dw, y + 36);
+        }
+
+        // Exercise Title
+        ctx.fillStyle = "#f8fafc";
+        ctx.font = `800 30px ${FONT}`;
+        let by = y + 94;
+    function dataUrlToBlob(dataUrl) {
+      const parts = dataUrl.split(",");
+      const mimeMatch = parts[0].match(/:(.*?);/);
+      const mime = mimeMatch ? mimeMatch[1] : "image/png";
+      const binary = atob(parts[1]);
+      const len = binary.length;
+      const bytes = new Uint8Array(len);
+      for (let i = 0; i < len; i++) {
+        bytes[i] = binary.charCodeAt(i);
+      }
+      return new Blob([bytes], { type: mime });
+    }
+
+    function downloadWorkoutBlob(blob, dataUrl, filename) {
+      try {
+        const url = blob ? URL.createObjectURL(blob) : dataUrl;
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = filename;
+        link.rel = "noopener";
+        link.style.display = "none";
+        document.body.appendChild(link);
+        link.click();
+        setTimeout(() => {
+          if (link.parentNode) link.parentNode.removeChild(link);
+          if (blob) URL.revokeObjectURL(url);
+        }, 1500);
+      } catch (err) {
+        console.warn("Direct download blocked by browser/iframe:", err);
+      }
+    }
+
+    async function shareWorkoutCard() {
+      if (!lastPreviewBlob || !lastPreviewFilename) return;
+      try {
+        const file = new File([lastPreviewBlob], lastPreviewFilename, { type: "image/png" });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          await navigator.share({
+            files: [file],
+            title: "Iron Protocol Workout",
+            text: `Workout card: ${lastPreviewFilename}`
+          });
+          return;
+        }
+        // Fallback when Web Share with files is unsupported
+        downloadWorkoutBlob(lastPreviewBlob, lastPreviewDataUrl, lastPreviewFilename);
+        showAlert("Triggered PNG download. If blocked in preview, press & hold or right-click the image to save.", "info");
+      } catch (err) {
+        if (err && err.name !== "AbortError") {
+          downloadWorkoutBlob(lastPreviewBlob, lastPreviewDataUrl, lastPreviewFilename);
+          showAlert("Press & hold (mobile) or right-click (desktop) the preview image to save it.", "info");
+        }
+      }
+    }
+
+    function openWorkoutCardDownload(session, athleteKey) {
+      try {
+        if (!session) {
+          showAlert("No workout available to download.", "error");
+          return;
+        }
+        const dataUrl = renderWorkoutCardPng(session, athleteKey);
+        const blob = dataUrlToBlob(dataUrl);
+        const datePart = session.date || currentDate;
+        const filename = `iron-protocol-${athleteKey}-${datePart}.png`;
+
+        if (lastPreviewBlobUrl) {
+          URL.revokeObjectURL(lastPreviewBlobUrl);
+        }
+        lastPreviewDataUrl = dataUrl;
+        lastPreviewBlob = blob;
+        lastPreviewBlobUrl = URL.createObjectURL(blob);
+        lastPreviewFilename = filename;
+
+        // 1. Trigger Blob-based PNG download
+        downloadWorkoutBlob(blob, dataUrl, filename);
+
+        // 2. Open preview modal with Share, Open Full Image, Download, and long-press save
+        document.getElementById("card-preview-title").textContent =
+          athleteKey === "demetrious" ? "Demetrious's Workout Card" : "Wife's Workout Card";
+        document.getElementById("card-preview-img").src = dataUrl;
+        document.getElementById("card-preview-filename").textContent = filename;
+        document.getElementById("card-preview-modal").classList.remove("hidden");
+      } catch (err) {
+        console.error("Workout card PNG error:", err);
+        showAlert(`Could not generate workout image: ${err.message}`, "error");
+      }
+    }
+
+    async function handleGenerateWorkout() {
+      const btn = document.getElementById("generate-submit-btn");
+      const split = document.getElementById("split-select").value;
+      const cardioFinisher = document.getElementById("cardio-finisher-select").value;
+      const notes = document.getElementById("notes-input").value.trim();
+
+      btn.disabled = true;
+      btn.innerHTML = `<span class="spinner"></span> Generating...`;
+      hideAlert();
+
+      try {
+        const recentHistory = Object.values(workoutsByDate)
+          .filter(w => w.date && w.date < currentDate)
+          .sort((a, b) => b.date.localeCompare(a.date))
+          .slice(0, 3)
+          .map(w => ({ date: w.date, name: w.workoutName, focus: w.focus }));
+
+        const userPrompt = `Generate today's workout (${currentDate}) using ONLY the exact Hoist / UMAX / TRUE / StairMaster gym equipment inventory.
+Session Split: ${split}
+Cardio Finisher Requested: ${cardioFinisher === "None" ? "None (standard 5-min warmup only)" : cardioFinisher}
+Status / Notes: ${notes || "Both athletes ready for full intensity."}
+Recent Sessions (avoid repeating identical movements): ${JSON.stringify(recentHistory)}`;
+
+        const payload = {
+          contents: [{ role: "user", parts: [{ text: userPrompt }] }],
+          systemInstruction: { parts: [{ text: SYSTEM_INSTRUCTION }] },
+          generationConfig: {
+            responseMimeType: "application/json",
+            responseSchema: WORKOUT_SCHEMA,
+            temperature: 0.45
+          }
+        };
+
+        const response = await callGemini(payload);
+        const rawText = response?.candidates?.[0]?.content?.parts?.[0]?.text;
+        const parsed = parseAndValidateWorkoutJson(rawText);
+
+        workoutsByDate[currentDate] = {
+          ...parsed,
+          date: currentDate,
+          completed: false,
+          updatedAt: Date.now()
+        };
+
+        showPromptView = false;
+        persistWorkout(currentDate, true);
+        renderTodayTab();
+        showAlert(`Workout generated and saved for ${currentDate}.`, "success");
+      } catch (err) {
+        console.error("Generate workout error:", err);
+        showAlert(`Could not generate workout: ${err.message}`, "error");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = workoutsByDate[currentDate] ? "Generate New Workout" : "Generate Today's Workout";
+      }
+    }
+
+    function handleCompleteWorkout() {
+      try {
+        const workout = workoutsByDate[currentDate];
+        if (!workout) return;
+
+        workout.completed = true;
+        workout.completedAt = Date.now();
+        persistWorkout(currentDate, true);
+        renderTodayTab();
+        showAlert("Workout logged! History and Best Lifts/PRs have been updated.", "success");
+      } catch (err) {
+        console.error("Complete workout error:", err);
+        showAlert(`Failed to log workout: ${err.message}`, "error");
+      }
+    }
+
+    // =========================================================================
+    // 9. TAB 2: PHOTOS & MULTIMODAL AI AUDIT
+    // =========================================================================
+    function compressImage(file, maxWidth = 800, quality = 0.8) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error("Could not read image file."));
+        reader.onload = e => {
+          const img = new Image();
+          img.onerror = () => reject(new Error("Invalid image file."));
+          img.onload = () => {
+            try {
+              const scale = img.width > maxWidth ? maxWidth / img.width : 1;
+              const canvas = document.createElement("canvas");
+              canvas.width = Math.round(img.width * scale);
+              canvas.height = Math.round(img.height * scale);
+              const ctx = canvas.getContext("2d");
+              ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+              resolve(canvas.toDataURL("image/jpeg", quality));
+            } catch (err) {
+              reject(err);
+            }
+          };
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function renderPhotosTab() {
+      try {
+        const athlete = document.getElementById("photo-athlete-select").value;
+        const gallery = document.getElementById("photo-gallery");
+        const emptyMsg = document.getElementById("photo-empty-msg");
+
+        const filtered = photosList.filter(p => p.athlete === athlete);
+        emptyMsg.classList.toggle("hidden", filtered.length > 0);
+
+        gallery.innerHTML = filtered
+          .map(photo => `
+            <div class="photo-card">
+              <img src="${photo.dataUrl}" alt="${escapeHtml(photo.athlete)} progress photo from ${escapeHtml(photo.date)}" />
+              <div class="photo-meta">
+                <div>
+                  <div style="font-size: 13px; font-weight: 700;">${escapeHtml(photo.date)}</div>
+                  <div style="font-size: 11px; color: var(--text-secondary);">${escapeHtml(photo.athlete)}</div>
+                </div>
+                <button type="button" class="btn btn-danger-ghost" data-action="delete-photo" data-id="${escapeHtml(photo.id)}">
+                  Delete
+                </button>
+              </div>
+            </div>
+          `)
+          .join("");
+      } catch (err) {
+        console.error("renderPhotosTab error:", err);
+      }
+    }
+
+    async function handleUploadPhoto() {
+      const fileInput = document.getElementById("photo-file-input");
+      const athlete = document.getElementById("photo-athlete-select").value;
+      const btn = document.getElementById("upload-photo-btn");
+
+      const file = fileInput.files && fileInput.files[0];
+      if (!file) {
+        showAlert("Please select an image file first.", "error");
+        return;
+      }
+
+      btn.disabled = true;
+      btn.innerHTML = `<span class="spinner"></span> Saving...`;
+      hideAlert();
+
+      try {
+        const dataUrl = await compressImage(file, 800, 0.8);
+        const photoEntry = {
+          id: `${athlete.toLowerCase()}_${Date.now()}`,
+          athlete,
+          date: currentDate,
+          createdAt: Date.now(),
+          dataUrl
+        };
+
+        photosList.unshift(photoEntry);
+        await persistPhotoToCloud(photoEntry);
+        fileInput.value = "";
+        renderPhotosTab();
+        showAlert(`Progress photo saved for ${athlete}.`, "success");
+      } catch (err) {
+        console.error("Upload photo error:", err);
+        showAlert(`Photo save failed: ${err.message}`, "error");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Save Photo";
+      }
+    }
+
+    async function handleRunAudit() {
+      const athlete = document.getElementById("photo-athlete-select").value;
+      const btn = document.getElementById("run-audit-btn");
+      const output = document.getElementById("audit-output");
+
+      const athletePhotos = photosList.filter(p => p.athlete === athlete).slice(0, 2);
+      if (athletePhotos.length === 0) {
+        showAlert(`Upload at least one progress photo for ${athlete} first.`, "error");
+        return;
+      }
+
+      btn.disabled = true;
+      btn.innerHTML = `<span class="spinner"></span> Analyzing...`;
+      hideAlert();
+
+      try {
+        const parts = [
+          {
+            text: `Analyze these progress photo(s) for ${athlete} (dates: ${athletePhotos.map(p => p.date).join(", ")}). Provide constructive, actionable physique observations and full commercial gym programming adjustments aligned with their Iron Protocol goals.`
+          }
+        ];
+
+        athletePhotos.forEach(p => {
+          const base64 = p.dataUrl.split(",")[1];
+          if (base64) {
+            parts.push({
+              inlineData: {
+                mimeType: "image/jpeg",
+                data: base64
+              }
+            });
+          }
+        });
+
+        const payload = {
+          contents: [{ role: "user", parts }],
+          systemInstruction: { parts: [{ text: SYSTEM_INSTRUCTION }] }
+        };
+
+        const response = await callGemini(payload);
+        const feedback = response?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (!feedback) throw new Error("Empty response from AI visual audit.");
+
+        output.textContent = feedback;
+        showAlert(`AI Visual Audit complete for ${athlete}.`, "success");
+      } catch (err) {
+        console.error("Visual audit error:", err);
+        showAlert(`Visual audit failed: ${err.message}`, "error");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Run AI Visual Audit";
+      }
+    }
+
+    // =========================================================================
+    // 10. TAB 3: HISTORY & DYNAMIC PR CALCULATOR
+    // =========================================================================
+    function computeBestLifts() {
+      const prs = new Map();
+
+      Object.values(workoutsByDate).forEach(session => {
+        if (!Array.isArray(session.blocks)) return;
+        session.blocks.forEach(block => {
+          ["demetrious", "wife"].forEach(key => {
+            const actualVal = Number(block[`${key}Actual`]);
+            const exName = block[key]?.exercise;
+            if (!exName || !Number.isFinite(actualVal) || actualVal <= 0) return;
+
+            const athleteLabel = key === "demetrious" ? "Demetrious" : "Wife";
+            const mapKey = `${athleteLabel}::${exName.trim().toLowerCase()}`;
+            const existing = prs.get(mapKey);
+            if (!existing || actualVal > existing.weight) {
+              prs.set(mapKey, {
+                athlete: athleteLabel,
+                exercise: exName.trim(),
+                weight: actualVal,
+                date: session.date
+              });
+            }
+          });
+        });
+      });
+
+      return Array.from(prs.values()).sort((a, b) => b.weight - a.weight).slice(0, 8);
+    }
+
+    function renderHistoryTab() {
+      try {
+        // Render PRs
+        const prGrid = document.getElementById("pr-grid");
+        const bestLifts = computeBestLifts();
+        if (bestLifts.length === 0) {
+          prGrid.innerHTML = `<p class="section-subtitle">Log actual weights during workouts to populate your Best Lifts.</p>`;
+        } else {
+          prGrid.innerHTML = bestLifts
+            .map(pr => `
+              <div class="pr-card">
+                <span class="athlete-tag ${pr.athlete === "Demetrious" ? "demetrious" : "wife"}">${escapeHtml(pr.athlete)}</span>
+                <div style="font-size: 14px; font-weight: 700; margin-top: 4px;">${escapeHtml(pr.exercise)}</div>
+                <div class="pr-value">${escapeHtml(pr.weight)} <span style="font-size: 13px; color: var(--text-secondary);">lbs</span></div>
+                <div style="font-size: 11px; color: var(--text-muted); margin-top: 2px;">Logged ${escapeHtml(pr.date)}</div>
+              </div>
+            `)
+            .join("");
+        }
+
+        // Render Sessions Newest First
+        const historyList = document.getElementById("history-list");
+        const sessions = Object.values(workoutsByDate)
+          .filter(s => s && s.date)
+          .sort((a, b) => b.date.localeCompare(a.date));
+
+        if (sessions.length === 0) {
+          historyList.innerHTML = `<div class="card"><p class="section-subtitle">No logged workouts yet.</p></div>`;
+          return;
+        }
+
+        historyList.innerHTML = sessions
+          .map(session => {
+            const isExpanded = expandedHistoryDates.has(session.date);
+            const blocksHtml = (session.blocks || [])
+              .map(b => `
+                <div class="history-block-row">
+                  <div style="font-weight: 700; color: #cbd5e1; margin-bottom: 4px;">${escapeHtml(b.blockName)}</div>
+                  <div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; margin-bottom: 3px;">
+                    <span>
+                      <strong style="color: #93c5fd;">Demetrious:</strong>
+                      ${escapeHtml(b.demetrious?.exercise)} (${escapeHtml(b.demetrious?.weight)} &middot; ${escapeHtml(b.demetrious?.reps)})
+                    </span>
+                    <span style="color: ${b.demetriousDone ? "#6ee7b7" : "var(--text-muted)"}; font-weight: 600;">
+                      ${b.demetriousDone ? "&#10003;" : "&bull;"} Actual: ${b.demetriousActual ? `${escapeHtml(b.demetriousActual)} lbs` : "—"}
+                    </span>
+                  </div>
+                  <div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px;">
+                    <span>
+                      <strong style="color: #6ee7b7;">Wife:</strong>
+                      ${escapeHtml(b.wife?.exercise)} (${escapeHtml(b.wife?.weight)} &middot; ${escapeHtml(b.wife?.reps)})
+                    </span>
+                    <span style="color: ${b.wifeDone ? "#6ee7b7" : "var(--text-muted)"}; font-weight: 600;">
+                      ${b.wifeDone ? "&#10003;" : "&bull;"} Actual: ${b.wifeActual ? `${escapeHtml(b.wifeActual)} lbs` : "—"}
+                    </span>
+                  </div>
+                </div>
+              `)
+              .join("");
+
+            return `
+              <div class="history-item">
+                <button type="button" class="history-summary-btn" data-action="toggle-history" data-date="${escapeHtml(session.date)}">
+                  <div>
+                    <div style="font-weight: 700; font-size: 15px;">
+                      ${escapeHtml(session.date)} &mdash; ${escapeHtml(session.workoutName)}
+                    </div>
+                    <div style="font-size: 13px; color: var(--text-secondary);">${escapeHtml(session.focus)}</div>
+                  </div>
+                  <div style="display: flex; align-items: center; gap: 8px;">
+                    <span class="chip ${session.completed ? "chip-emerald" : "chip-amber"}">
+                      ${session.completed ? "Completed" : "In Progress"}
+                    </span>
+                    <span style="color: var(--text-secondary); font-size: 12px;">${isExpanded ? "▲" : "▼"}</span>
+                  </div>
+                </button>
+                <div class="history-details ${isExpanded ? "" : "hidden"}">
+                  <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px;">
+                    <button type="button" class="btn btn-primary" style="min-height: 36px; padding: 6px 12px; font-size: 13px;" data-action="history-dl" data-athlete="demetrious" data-date="${escapeHtml(session.date)}">
+                      Download Demetrious PNG
+                    </button>
+                    <button type="button" class="btn btn-rose" style="min-height: 36px; padding: 6px 12px; font-size: 13px;" data-action="history-dl" data-athlete="wife" data-date="${escapeHtml(session.date)}">
+                      Download Wife PNG
+                    </button>
+                  </div>
+                  ${blocksHtml}
+                </div>
+              </div>
+            `;
+          })
+          .join("");
+      } catch (err) {
+        console.error("renderHistoryTab error:", err);
+      }
+    }
+
+    // =========================================================================
+    // 11. EVENT LISTENERS & INITIALIZATION
+    // =========================================================================
+    function bindEvents() {
+      // Alert close
+      document.getElementById("alert-close-btn").addEventListener("click", hideAlert);
+
+      // Tab buttons (Desktop + Mobile)
+      ["today", "photos", "history"].forEach(tab => {
+        document.getElementById(`top-tab-${tab}`).addEventListener("click", () => switchTab(tab));
+        document.getElementById(`mobile-tab-${tab}`).addEventListener("click", () => switchTab(tab));
+      });
+
+      // Prompt navigation buttons
+      const openPrompt = () => {
+        showPromptView = true;
+        switchTab("today");
+      };
+      document.getElementById("header-prompt-btn").addEventListener("click", openPrompt);
+      document.getElementById("open-prompt-btn").addEventListener("click", openPrompt);
+      document.getElementById("completion-back-prompt-btn").addEventListener("click", openPrompt);
+
+      document.getElementById("return-to-workout-btn").addEventListener("click", () => {
+        if (workoutsByDate[currentDate]) {
+          showPromptView = false;
+          renderTodayTab();
+        }
+      });
+
+      // Workout actions
+      document.getElementById("generate-submit-btn").addEventListener("click", handleGenerateWorkout);
+      document.getElementById("complete-workout-btn").addEventListener("click", handleCompleteWorkout);
+
+      // Download PNG buttons (Active Workout & Completion Banner)
+      document.getElementById("dl-demetrious-btn").addEventListener("click", () =>
+        openWorkoutCardDownload(workoutsByDate[currentDate], "demetrious")
+      );
+      document.getElementById("dl-wife-btn").addEventListener("click", () =>
+        openWorkoutCardDownload(workoutsByDate[currentDate], "wife")
+      );
+      document.getElementById("completion-dl-demetrious-btn").addEventListener("click", () =>
+        openWorkoutCardDownload(workoutsByDate[currentDate], "demetrious")
+      );
+      document.getElementById("completion-dl-wife-btn").addEventListener("click", () =>
+        openWorkoutCardDownload(workoutsByDate[currentDate], "wife")
+      );
+
+      // Modals: Gym Equipment & Workout Card Preview
+      const equipModal = document.getElementById("equipment-modal");
+      document.getElementById("open-equipment-btn").addEventListener("click", () => equipModal.classList.remove("hidden"));
+      document.getElementById("close-equipment-btn").addEventListener("click", () => equipModal.classList.add("hidden"));
+      equipModal.addEventListener("click", e => {
+        if (e.target === equipModal) equipModal.classList.add("hidden");
+      });
+
+      const previewModal = document.getElementById("card-preview-modal");
+      document.getElementById("close-preview-btn").addEventListener("click", () => previewModal.classList.add("hidden"));
+      previewModal.addEventListener("click", e => {
+        if (e.target === previewModal) previewModal.classList.add("hidden");
+      });
+      document.getElementById("modal-download-png-btn").addEventListener("click", () => {
+        if (lastPreviewBlob && lastPreviewFilename) {
+          downloadWorkoutBlob(lastPreviewBlob, lastPreviewDataUrl, lastPreviewFilename);
+          showAlert("Download triggered! If your browser preview blocks direct downloads, tap Share / Save or press & hold the image.", "info");
+        }
+      });
+      document.getElementById("modal-share-png-btn").addEventListener("click", shareWorkoutCard);
+      document.getElementById("modal-open-png-btn").addEventListener("click", () => {
+        if (lastPreviewBlobUrl) {
+          window.open(lastPreviewBlobUrl, "_blank", "noopener,noreferrer");
+        }
+      });
+
+      // Delegated listeners for workout checkboxes & actual weight inputs
+      const blocksList = document.getElementById("blocks-list");
+      blocksList.addEventListener("change", e => {
+        try {
+          const target = e.target;
+          if (target.dataset.action !== "toggle-set") return;
+          const bIdx = Number(target.dataset.block);
+          const athlete = target.dataset.athlete;
+          const workout = workoutsByDate[currentDate];
+          if (!workout || !workout.blocks[bIdx]) return;
+
+          workout.blocks[bIdx][`${athlete}Done`] = target.checked;
+          const row = target.closest(".athlete-row");
+          if (row) row.classList.toggle("done", target.checked);
+
+          updateSessionProgress();
+          persistWorkout(currentDate, false);
+        } catch (err) {
+          console.error("toggle-set error:", err);
+        }
+      });
+
+      blocksList.addEventListener("input", e => {
+        try {
+          const target = e.target;
+          if (target.dataset.action !== "actual-weight") return;
+          const bIdx = Number(target.dataset.block);
+          const athlete = target.dataset.athlete;
+          const workout = workoutsByDate[currentDate];
+          if (!workout || !workout.blocks[bIdx]) return;
+
+          workout.blocks[bIdx][`${athlete}Actual`] = target.value;
+          persistWorkout(currentDate, false);
+        } catch (err) {
+          console.error("actual-weight error:", err);
+        }
+      });
+
+      // Photos tab actions
+      document.getElementById("photo-athlete-select").addEventListener("change", renderPhotosTab);
+      document.getElementById("upload-photo-btn").addEventListener("click", handleUploadPhoto);
+      document.getElementById("run-audit-btn").addEventListener("click", handleRunAudit);
+
+      document.getElementById("photo-gallery").addEventListener("click", async e => {
+        const btn = e.target.closest("[data-action='delete-photo']");
+        if (!btn) return;
+        const id = btn.dataset.id;
+        if (!id) return;
+        await deletePhotoFromCloud(id);
+        renderPhotosTab();
+        showAlert("Photo deleted.", "info");
+      });
+
+      // History expand/collapse & per-session PNG downloads
+      document.getElementById("history-list").addEventListener("click", e => {
+        const dlBtn = e.target.closest("[data-action='history-dl']");
+        if (dlBtn) {
+          const session = workoutsByDate[dlBtn.dataset.date];
+          openWorkoutCardDownload(session, dlBtn.dataset.athlete);
+          return;
+        }
+        const btn = e.target.closest("[data-action='toggle-history']");
+        if (!btn) return;
+        const dateKey = btn.dataset.date;
+        if (expandedHistoryDates.has(dateKey)) {
+          expandedHistoryDates.delete(dateKey);
+        } else {
+          expandedHistoryDates.add(dateKey);
+        }
+        renderHistoryTab();
+      });
+
+      // Midnight / New-Day Rollover Detection
+      window.addEventListener("focus", checkDateRollover);
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible") checkDateRollover();
+      });
+    }
+
+    // Boot application immediately
+    loadLocalState();
+    bindEvents();
+    renderTodayTab();
+    initFirebase();
+  </script>
+</body>
+</html>
