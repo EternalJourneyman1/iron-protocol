@@ -8,6 +8,15 @@ const ID_RE = /^[A-Za-z0-9_-]{1,80}$/;
 
 const ATHLETES = ["demetrious", "wife"];
 
+// The shared profile (answers the page builds its AI prompts from) is one row
+// in the settings table, in three sections that are merged separately.
+const PROFILE_KEY = "profile";
+const PROFILE_SECTIONS = ["demetrious", "wife", "setup"];
+const MAX_PROFILE_BYTES = 32 * 1024;
+const MAX_PROFILE_FIELDS = 24;
+const MAX_PROFILE_FIELD_CHARS = 600;
+const FIELD_RE = /^[A-Za-z][A-Za-z0-9]{0,39}$/;
+
 // Combine two copies of the same day's workout without losing either person's
 // log. A regenerated workout (newer generatedAt) replaces the old one outright.
 // Otherwise each athlete's tick and logged weight in each block is taken from
@@ -71,6 +80,67 @@ async function putWorkout(env, date, incoming, onlyIfAbsent) {
   throw Object.assign(new Error("The workout is being saved from several places at once. Try again."), { status: 409 });
 }
 
+// Keep only what a profile can hold: the three sections, short text answers,
+// and the time each section was last edited.
+function cleanProfile(input) {
+  if (!input || typeof input !== "object" || Array.isArray(input)) {
+    throw Object.assign(new Error("The profile must be an object."), { status: 400 });
+  }
+  const out = {};
+  for (const name of PROFILE_SECTIONS) {
+    const section = input[name];
+    if (!section || typeof section !== "object" || Array.isArray(section)) continue;
+    const clean = {};
+    for (const [key, value] of Object.entries(section).slice(0, MAX_PROFILE_FIELDS)) {
+      if (key === "updatedAt" || !FIELD_RE.test(key) || typeof value !== "string") continue;
+      clean[key] = value.slice(0, MAX_PROFILE_FIELD_CHARS);
+    }
+    const at = Number(section.updatedAt);
+    clean.updatedAt = Number.isFinite(at) && at > 0 ? at : 0;
+    out[name] = clean;
+  }
+  return out;
+}
+
+// Section by section, the copy edited last wins; a tie keeps what is stored.
+function mergeProfiles(current, incoming) {
+  const out = {};
+  for (const name of PROFILE_SECTIONS) {
+    const a = current[name], b = incoming[name];
+    const pick = !a ? b : !b ? a : (b.updatedAt || 0) > (a.updatedAt || 0) ? b : a;
+    if (pick) out[name] = pick;
+  }
+  return out;
+}
+
+async function getProfile(env) {
+  const row = await env.DB.prepare("SELECT data FROM settings WHERE key = ?1").bind(PROFILE_KEY).first();
+  return row ? JSON.parse(row.data) : null;
+}
+
+// Same approach as putWorkout: merge into what is stored, and only write if
+// the row is still what was read, so two phones saving at once both survive.
+async function putProfile(env, incoming) {
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const row = await env.DB.prepare("SELECT data FROM settings WHERE key = ?1").bind(PROFILE_KEY).first();
+    if (!row) {
+      const res = await env.DB.prepare(
+        "INSERT INTO settings (key, data, updated_at) VALUES (?1, ?2, ?3) ON CONFLICT(key) DO NOTHING",
+      ).bind(PROFILE_KEY, JSON.stringify(incoming), Date.now()).run();
+      if (res.meta.changes === 1) return incoming;
+      continue;
+    }
+    const merged = mergeProfiles(JSON.parse(row.data), incoming);
+    const text = JSON.stringify(merged);
+    if (text === row.data) return merged;
+    const res = await env.DB.prepare(
+      "UPDATE settings SET data = ?1, updated_at = ?2 WHERE key = ?3 AND data = ?4",
+    ).bind(text, Date.now(), PROFILE_KEY, row.data).run();
+    if (res.meta.changes === 1) return merged;
+  }
+  throw Object.assign(new Error("The profile is being saved from several places at once. Try again."), { status: 409 });
+}
+
 function corsHeaders(env, origin) {
   const allowed = (env.ALLOWED_ORIGINS || "").split(",").map(s => s.trim()).filter(Boolean);
   const headers = {
@@ -103,9 +173,9 @@ async function passcodeMatches(given, expected) {
   return diff === 0;
 }
 
-async function readJson(request) {
+async function readJson(request, maxBytes = MAX_BODY_BYTES) {
   const text = await request.text();
-  if (text.length > MAX_BODY_BYTES) throw Object.assign(new Error("Request is too large."), { status: 413 });
+  if (text.length > maxBytes) throw Object.assign(new Error("Request is too large."), { status: 413 });
   try {
     return JSON.parse(text);
   } catch {
@@ -148,6 +218,14 @@ async function route(request, env, url) {
         const workout = await putWorkout(env, key, data, url.searchParams.get("ifAbsent") === "1");
         return { body: { ok: true, workout } };
       }
+    }
+  }
+
+  if (resource === "profile" && parts.length === 1) {
+    if (method === "GET") return { body: { profile: await getProfile(env) } };
+    if (method === "PUT") {
+      const incoming = cleanProfile(await readJson(request, MAX_PROFILE_BYTES));
+      return { body: { ok: true, profile: await putProfile(env, incoming) } };
     }
   }
 
