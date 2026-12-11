@@ -860,6 +860,27 @@
       margin-top: 10px;
     }
 
+    .profile-field.changed {
+      background: var(--accent-amber-soft);
+      border-left: 3px solid var(--accent-amber);
+      padding-left: 10px;
+      padding-right: 10px;
+    }
+
+    .profile-previous {
+      font-size: 12px;
+      color: #fcd34d;
+      margin-top: 6px;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
+    .notice-actions {
+      display: flex;
+      gap: 8px;
+      flex: none;
+    }
+
     .icon-btn {
       flex: none;
       width: 42px;
@@ -951,6 +972,15 @@
       <button type="button" id="alert-close-btn" class="alert-close" aria-label="Dismiss">&times;</button>
     </div>
 
+    <!-- Shown on every tab when the shared profile was changed from another device -->
+    <div id="profile-notice" class="alert-banner info hidden" role="status" style="flex-wrap: wrap;">
+      <span id="profile-notice-text"></span>
+      <span class="notice-actions">
+        <button type="button" id="profile-notice-review" class="btn btn-primary">Review</button>
+        <button type="button" id="profile-notice-dismiss" class="btn btn-secondary">Dismiss</button>
+      </span>
+    </div>
+
     <!-- ==================== TAB 1: TODAY ==================== -->
     <section id="view-today">
       <!-- Workout Generator Prompt Card -->
@@ -1001,6 +1031,7 @@
             id="notes-input"
             type="text"
             class="input-control"
+            maxlength="500"
             placeholder="e.g., Wife wants extra cable triceps, heavy Hoist ROC-IT Leg Press..."
           />
         </div>
@@ -1165,6 +1196,7 @@
         <p class="section-subtitle">What the AI coach knows about the two of you. Tap the pencil to change an answer. Changes are shared with both phones and used the next time a workout is generated or photos are analysed; today's workout is not changed.</p>
       </div>
       <div id="profile-root"></div>
+      <div id="profile-history"></div>
     </section>
   </main>
 
@@ -1267,56 +1299,14 @@
     const PASSCODE_STORAGE_KEY = "iron_protocol_passcode";
     const LOCAL_STORAGE_KEY = "iron_protocol_fullgym_v3";
     const PROFILE_STORAGE_KEY = "iron_protocol_profile_v1";
+    const PROFILE_SEEN_KEY = "iron_protocol_profile_seen_v1";
 
     // -------------------------------------------------------------------------
-    // AI PROMPTS
-    // Each section is its own constant so a section can be edited, or a new one
-    // added, without touching the rest. The equipment and athlete sections are
-    // shared by the workout prompt and the photo-feedback prompt.
+    // PROFILE
+    // The Profile tab edits these answers. The Worker builds every AI request
+    // from them, so the field list, limits and defaults below are also in
+    // worker/src/index.js. The two copies must match.
     // -------------------------------------------------------------------------
-    const PROMPT_EQUIPMENT = `EXACT GYM EQUIPMENT INVENTORY (STRICTLY USE ONLY THESE):
-1. Free Weights & Benches: UMAX round rubber dumbbells (5–75 lbs on the Hoist rack) and adjustable incline/flat/decline benches.
-2. Smith Machine: Hoist Smith Machine with built-in multi-grip pull-up bar, Olympic plates, and adjustable bench. DO NOT prescribe free-standing barbell racks or free barbells—always use the Hoist Smith Machine for barbell-style movements.
-3. Hoist ROC-IT Selectorized Machines: Hoist ROC-IT Chest Press, Hoist ROC-IT Mid Row, Hoist ROC-IT Lat Pulldown, Hoist ROC-IT Leg Press, and Hoist ROC-IT Shoulder Press.
-4. Cable Stations: Hoist 4-Stack Multi-Jungle Cable Tower (Lat Pulldown, Seated Low Row, High/Low Pulleys with straight bar, V-bar, rope, and single-handle attachments for tricep pushdowns, overhead cable extensions, face pulls, bicep curls, cable flyes) + Hoist Dual-Pulley Functional Trainer.
-5. Cardio Row: TRUE Fitness Treadmills, TRUE Fitness Ellipticals, and StairMaster StepMill.`;
-
-    const PROMPT_SESSION_RULES = `SESSION RULES:
-- Rotate exercises and angles so sessions stay fresh; do not copy a recent session lift for lift. When a lift or a close variant does come back, set its weight by the PROGRESSION rules.
-- Include a 5-minute dynamic warmup (e.g., TRUE Treadmill walk, arm circles, cable/banded pull-aparts, bodyweight squats/lunges).
-- Weekly balance: the request lists the sessions from the last 7 days. Do not train the same primary muscle group hard on consecutive days; leave about 48 hours before repeating it. If the requested split would break this, keep the split but shift its emphasis to the muscles that are rested and lighten the overlapping work (fewer sets or a lighter load), and say so in the notes of the exercises you lightened.
-- Status / Notes: this line in the request is written by the athletes and overrides the default plan for today. If it mentions pain, soreness, fatigue, limited time or unavailable equipment, adjust volume, swap exercises or shorten the session to fit, and state what you changed in the notes of each affected exercise. If the note is about one athlete, change only that athlete's work. The notes never override an athlete's STRICT INJURY CONSTRAINT or the equipment list: if a note asks for something either of those rules out, give the closest allowed alternative and say so in that exercise's notes.`;
-
-    const PROMPT_PROGRESSION = `PROGRESSION:
-The request includes the last 3 sessions with, for each exercise, what was prescribed, the weight the athlete logged, and whether they ticked it done. Use this to set today's weights for each athlete separately.
-- If an exercise, or a close variant of it, appears in those sessions and the athlete ticked it done with a logged weight, prescribe the smallest practical increase over the logged weight: 5 lb per hand on dumbbells, one plate step on selectorized stacks and cables, the smallest plate per side on the Smith machine. Work from the logged weight even when it differs from what was prescribed, because the logged weight is what they actually lifted.
-- If the exercise was not ticked done, or no weight was logged for it, repeat the previous prescription unchanged.
-- If an exercise has no history in those sessions, look at that athlete's "Known working weights" first: when it lists the exercise or a close variant, start from that weight instead of guessing. Otherwise choose a starting weight that is conservative for that athlete's stated experience, and say in its notes that it is a starting weight to be adjusted.
-- Stay within what the equipment allows (dumbbells stop at 75 lb per hand).`;
-
-    const PROMPT_OUTPUT_FORMAT = `OUTPUT FORMAT:
-- Return ONLY valid JSON matching the exact schema. Do not include markdown fences or commentary.
-- The athletes read "weight" and "reps" on a small label and log one number in pounds against the weight, so both must be short and exact.
-- "weight" is one specific load, never a range or a word like "moderate", written by equipment type:
-  - Dumbbells: pounds per hand, e.g. "30 lb per hand".
-  - Selectorized machines and cable stations: stack pounds, e.g. "90 lb stack".
-  - Smith machine: plates loaded on each side, with the bar extra, e.g. "25 lb per side + bar".
-  - Bodyweight and other unloaded work (including cardio machines): "Bodyweight".
-- "reps" is always sets x rep range, e.g. "3 x 10-12". For per-side work add "/side" (e.g. "3 x 10/side"); for timed work put the time in place of the rep range (e.g. "1 x 10 min").
-- "notes" carries the coaching cue for the exercise, plus any statement the rules above ask for (a starting weight, a change made because of the athletes' notes, work lightened for weekly balance). Keep it to one or two short sentences.`;
-
-    const PROMPT_PHOTO_FEEDBACK = `HOW TO WRITE THE FEEDBACK:
-- Write to the athlete directly, in a constructive and respectful tone. Describe what you can see and what to do in training; do not grade or criticise their body.
-- Stay with training observations and programming adjustments. Make no medical or diagnostic claims: do not name conditions, assess injuries or posture problems as diagnoses, or estimate health measures. If something looks like it needs a professional's eye, say only that it is worth raising with one.
-- Base observations on what is actually visible. With one photo, describe the current starting point. With two, compare them, and say so plainly when differences in lighting, pose, distance or clothing make a comparison unreliable.
-- Tie every adjustment to that athlete's goal above, and suggest only exercises that use the listed equipment and respect the injury constraint.
-- The app shows your reply exactly as typed, as plain text. Do not use markdown, asterisks, pound signs, bullet symbols, tables or JSON. Use these three labels, each on its own line, followed by two to four short sentences or short lines starting with a hyphen, with a blank line between sections:
-What the photos show
-Programming adjustments
-Focus until the next photos`;
-
-    // --- PROFILE & SYSTEM PROMPTS: BEGIN (pure, no DOM; tested outside the page) ---
-    // The Profile tab edits these answers; both system prompts are built from them.
     const PROFILE_TEXT_MAX = 300;
     const PROFILE_TEXTAREA_MAX = 600;
     const PROFILE_SECTIONS = ["demetrious", "wife", "setup"];
@@ -1423,123 +1413,6 @@ Focus until the next photos`;
     function athleteName(profile, who) {
       return profile[who].name || DEFAULT_PROFILE[who].name;
     }
-
-    // Profile answers go into the prompt as single lines.
-    function oneLine(text) {
-      return String(text || "").replace(/\s+/g, " ").trim();
-    }
-
-    function buildAthleteSection(profile, who, number) {
-      const a = profile[who];
-      const lines = [`ATHLETE ${number}: ${oneLine(athleteName(profile, who)).toUpperCase()} (JSON key "${who}")`];
-      const add = (label, value) => { if (oneLine(value)) lines.push(`- ${label}: ${oneLine(value)}`); };
-      add("Height", a.height);
-      add("Body weight", a.weight);
-      add("Experience", a.experience);
-      add("Goal", a.goal);
-      add("Known working weights", a.workingWeights);
-      add("STRICT INJURY CONSTRAINT", a.avoid);
-      add("Cardio preference", a.cardio);
-      add("Post-Workout", a.postWorkout);
-      return lines.join("\n");
-    }
-
-    function buildAthleteSections(profile) {
-      return [
-        buildAthleteSection(profile, "demetrious", 1),
-        buildAthleteSection(profile, "wife", 2),
-        `HOW TO USE THE ATHLETE PROFILES:
-- A STRICT INJURY CONSTRAINT is absolute for that athlete: never prescribe or suggest anything it rules out, whatever else is asked.
-- Height and body weight are context for choosing loads and exercises that fit each athlete, and nothing more. Do not comment on body weight, and do not give diet or medical advice beyond the post-workout items stated above.
-- Refer to each athlete by the name in their heading. The JSON keys and the session history always use "demetrious" and "wife", whatever the names are.`
-      ];
-    }
-
-    const BLOCKS_BY_SESSION_MINUTES = { "30": 4, "45": 5, "60": 6, "75": 7 };
-
-    const TOGETHER_RULES = {
-      "Stay side by side": "The athletes want to train side by side. In every block give both of them exercises done at the same station or at stations right next to each other (for example both on dumbbells at the benches, or both at the cable tower).",
-      "Same area is enough": "The athletes want to stay near each other. In every block keep both of them in the same area of the gym (for example both in the dumbbell area, or both on the cables and machines); they do not need the same exercise or the same station.",
-      "Does not matter": "The athletes do not need to be near each other. Choose each athlete's exercise in a block independently."
-    };
-
-    function buildSessionStructure(profile) {
-      const setup = profile.setup;
-      const blocks = BLOCKS_BY_SESSION_MINUTES[setup.sessionMinutes];
-      const lines = [
-        "SESSION STRUCTURE:",
-        `- Length: the whole session, including the 5-minute warmup and any cardio finisher, has to fit in ${setup.sessionMinutes} minutes. That is about ${blocks} blocks of 3 sets each. Use fewer blocks or fewer sets when the athletes' notes ask for a shorter or lighter session.`,
-        `- Week: they train ${setup.daysPerWeek} days a week. Plan today as one of those ${setup.daysPerWeek} sessions, so that across the week each athlete's goal is covered without cramming everything into one day.`,
-        `- Training together: ${TOGETHER_RULES[setup.together]}`,
-        `- Cardio finisher: only when the request asks for one. Put it after the last strength block as the final block, on the requested machine${oneLine(setup.cardioLength) ? `, for ${oneLine(setup.cardioLength)}` : ""}, and drop a strength block if that is needed to stay inside the session length. Set each athlete's effort by their cardio preference; an athlete who prefers no cardio still gets an entry in that block, kept to the easiest version, with a note that it is optional for them.`
-      ];
-      return lines.join("\n");
-    }
-
-    // Add new workout-prompt sections (split definitions, cardio rules, ...) as
-    // their own constants or builders and list them here.
-    function buildSystemInstruction(profile) {
-      return [
-        `You are the elite coaching logic engine for the Iron Protocol fitness app. Generate precise, progressive workouts for the two athletes described below, who train together, strictly using ONLY the exact gym equipment listed below.`,
-        PROMPT_EQUIPMENT,
-        ...buildAthleteSections(profile),
-        buildSessionStructure(profile),
-        PROMPT_SESSION_RULES,
-        PROMPT_PROGRESSION,
-        PROMPT_OUTPUT_FORMAT
-      ].join("\n\n");
-    }
-
-    function buildPhotoSystemInstruction(profile) {
-      return [
-        `You are the coach for the Iron Protocol fitness app, which trains the two athletes described below in the gym described below. One of them has uploaded one or two progress photos of themselves and wants written feedback on how their training is showing and what to adjust in their programming.`,
-        PROMPT_EQUIPMENT,
-        ...buildAthleteSections(profile),
-        PROMPT_PHOTO_FEEDBACK
-      ].join("\n\n");
-    }
-    // --- PROFILE & SYSTEM PROMPTS: END ---
-
-    const WORKOUT_SCHEMA = {
-      type: "OBJECT",
-      properties: {
-        workoutName: { type: "STRING" },
-        focus: { type: "STRING" },
-        warmup: { type: "ARRAY", items: { type: "STRING" } },
-        blocks: {
-          type: "ARRAY",
-          items: {
-            type: "OBJECT",
-            properties: {
-              blockName: { type: "STRING" },
-              demetrious: {
-                type: "OBJECT",
-                properties: {
-                  exercise: { type: "STRING" },
-                  weight: { type: "STRING" },
-                  reps: { type: "STRING" },
-                  notes: { type: "STRING" }
-                },
-                required: ["exercise", "weight", "reps", "notes"]
-              },
-              wife: {
-                type: "OBJECT",
-                properties: {
-                  exercise: { type: "STRING" },
-                  weight: { type: "STRING" },
-                  reps: { type: "STRING" },
-                  notes: { type: "STRING" }
-                },
-                required: ["exercise", "weight", "reps", "notes"]
-              }
-            },
-            required: ["blockName", "demetrious", "wife"]
-          }
-        },
-        postWorkoutMission: { type: "ARRAY", items: { type: "STRING" } }
-      },
-      required: ["workoutName", "focus", "warmup", "blocks", "postWorkoutMission"]
-    };
 
     // Pre-seeded July baseline sessions (only used if history is empty; NEVER used for today)
     const SEED_HISTORY_SESSIONS = [
@@ -1701,6 +1574,13 @@ Focus until the next photos`;
     let resettingDay = false; // true only while the user has chosen to replace today's workout
     let profile = normalizeProfile(null);
     let profileEdit = null; // { section, field } while one Profile answer is open for editing
+    let profileSeen = null; // the profile this device last showed its user and they accepted
+    let profileReview = null; // { section: { field: previous answer } } while changes are being reviewed
+    let profileHistory = null; // earlier versions from the cloud; null until loaded
+    let profileHistoryNote = "";
+    let photosInCloud = new Set(); // ids of photos known to be saved in the cloud
+    let lockedUntil = 0; // too many wrong passcodes: no requests are sent before this time
+    let closePasscodeDialog = null;
 
     // =========================================================================
     // 3. UI HELPERS & ALERTS
@@ -1761,6 +1641,12 @@ Focus until the next photos`;
         profile = normalizeProfile(JSON.parse(localStorage.getItem(PROFILE_STORAGE_KEY) || "null"));
       } catch (err) {
         console.warn("Could not read the saved profile:", err);
+      }
+      try {
+        const seen = JSON.parse(localStorage.getItem(PROFILE_SEEN_KEY) || "null");
+        profileSeen = seen ? normalizeProfile(seen) : null;
+      } catch (err) {
+        console.warn("Could not read the reviewed profile:", err);
       }
     }
 
@@ -1886,6 +1772,7 @@ Focus until the next photos`;
           modal.classList.add("hidden");
           input.value = "";
           passcodeAsk = null;
+          closePasscodeDialog = null;
           if (code) localStorage.setItem(PASSCODE_STORAGE_KEY, code);
           else passcodeDeclinedAt = Date.now();
           resolve(code);
@@ -1893,6 +1780,7 @@ Focus until the next photos`;
         const cancel = document.getElementById("passcode-cancel");
         const onSubmit = e => { e.preventDefault(); const code = input.value.trim(); if (code) finish(code); };
         const onCancel = () => finish("");
+        closePasscodeDialog = onCancel;
         const onShow = () => { input.type = show.checked ? "text" : "password"; };
         form.addEventListener("submit", onSubmit);
         cancel.addEventListener("click", onCancel);
@@ -1910,9 +1798,16 @@ Focus until the next photos`;
       return askPasscode(forceAsk);
     }
 
+    function lockoutMessage() {
+      const minutes = Math.max(1, Math.ceil((lockedUntil - Date.now()) / 60000));
+      return `Too many wrong passcodes. Try again in ${minutes} minute${minutes === 1 ? "" : "s"}.`;
+    }
+
     // One place for every call to the API. Asks for the passcode again once if it is rejected.
     async function api(path, { method = "GET", body, retry = true, background = false } = {}) {
       if (!API_BASE) throw new Error("The cloud service is not set up for this page yet.");
+      // Locked out after too many wrong passcodes: nothing is sent until the time is up.
+      if (Date.now() < lockedUntil) throw new Error(lockoutMessage());
       const passcode = await getPasscode({ background });
       if (!passcode) throw new Error("A passcode is needed for the AI coach and sync.");
       const res = await fetch(`${API_BASE}${path}`, {
@@ -1920,6 +1815,18 @@ Focus until the next photos`;
         headers: { "Content-Type": "application/json", "X-Passcode": passcode },
         body: body === undefined ? undefined : JSON.stringify(body)
       });
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 429 && data?.code === "locked") {
+        // The stored passcode is kept (it was refused without being looked at), the
+        // dialog is not opened again, and timed syncs stay quiet until the lock ends.
+        const seconds = Number(data.retryAfter) || Number(res.headers.get("Retry-After")) || 900;
+        const firstNotice = Date.now() >= lockedUntil;
+        lockedUntil = Date.now() + seconds * 1000;
+        if (closePasscodeDialog) closePasscodeDialog();
+        const message = typeof data.error === "string" ? data.error : lockoutMessage();
+        if (firstNotice) showAlert(message, "error");
+        throw new Error(message);
+      }
       if (res.status === 401) {
         // Another request may already have replaced a rejected passcode; use that one.
         const current = localStorage.getItem(PASSCODE_STORAGE_KEY) || "";
@@ -1931,7 +1838,6 @@ Focus until the next photos`;
         }
         throw new Error("Wrong passcode.");
       }
-      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         const message = typeof data?.error === "string" ? data.error : data?.error?.message;
         throw new Error(message || `The service returned HTTP ${res.status}`);
@@ -1949,21 +1855,25 @@ Focus until the next photos`;
         syncProfile(); // on its own, so a profile problem never holds up workouts and photos
 
         const cloudDates = new Set();
+        const uploads = [];
         let changed = false;
         workouts.forEach(remote => {
           if (!remote || !remote.date) return;
           cloudDates.add(remote.date);
           if (adoptWorkout(remote)) changed = true;
-          if (canon(workoutsByDate[remote.date]) !== canon(remote)) pushWorkout(remote.date);
+          if (canon(workoutsByDate[remote.date]) !== canon(remote)) uploads.push(pushWorkout(remote.date));
         });
         Object.keys(workoutsByDate).forEach(dateKey => {
-          if (!cloudDates.has(dateKey)) pushWorkout(dateKey);
+          if (!cloudDates.has(dateKey)) uploads.push(pushWorkout(dateKey));
         });
 
         const cloudIds = new Set(photos.map(ph => ph.id));
+        photosInCloud = new Set(cloudIds);
         const localOnly = photosList.filter(ph => ph && ph.id && !cloudIds.has(ph.id));
         localOnly.forEach(ph => {
-          api(`/photos/${ph.id}`, { method: "PUT", body: ph }).catch(err => console.warn("Cloud photo sync failed:", err));
+          api(`/photos/${ph.id}`, { method: "PUT", body: ph })
+            .then(() => photosInCloud.add(ph.id))
+            .catch(err => console.warn("Cloud photo sync failed:", err));
         });
         const merged = [...photos, ...localOnly].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
         if (merged.length !== photosList.length || photos.some(ph => !photosList.some(l => l.id === ph.id))) {
@@ -1972,20 +1882,83 @@ Focus until the next photos`;
         }
 
         if (changed) redrawAfterSync();
+        // The sync is finished once this device's workouts have reached the cloud:
+        // the AI coach reads the session history from there.
+        await Promise.allSettled(uploads);
       } catch (err) {
         console.warn("Cloud sync unavailable, using this device's storage:", err);
       }
     }
 
+    // The answers that differ between two profiles, ignoring when they were edited.
+    function profileDiff(from, to) {
+      const out = [];
+      for (const { section, fields } of PROFILE_LAYOUT) {
+        for (const field of fields) {
+          if (from[section][field.key] !== to[section][field.key]) {
+            out.push({ section, field, from: from[section][field.key], to: to[section][field.key] });
+          }
+        }
+      }
+      return out;
+    }
+
+    function profileSectionTitle(section) {
+      const group = PROFILE_LAYOUT.find(g => g.section === section);
+      return (group && group.title) || athleteName(profile, section);
+    }
+
+    // "Wife: Goal, Height; Training setup: Session length"
+    function describeProfileDiff(diff) {
+      const bySection = new Map();
+      diff.forEach(d => bySection.set(d.section, [...(bySection.get(d.section) || []), d.field.label]));
+      return [...bySection].map(([section, labels]) => `${profileSectionTitle(section)}: ${labels.join(", ")}`).join("; ");
+    }
+
+    function formatWhen(ms) {
+      return new Date(ms).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
+    }
+
+    function saveProfileSeen(seen) {
+      profileSeen = seen;
+      try {
+        localStorage.setItem(PROFILE_SEEN_KEY, JSON.stringify(seen));
+      } catch (err) {
+        console.warn("Could not write the reviewed profile:", err);
+      }
+    }
+
+    // A change that arrived from somewhere else stays announced, on every tab
+    // and across reloads, until it is reviewed or dismissed here.
+    function updateProfileNotice() {
+      const notice = document.getElementById("profile-notice");
+      if (!notice) return;
+      const diff = profileSeen ? profileDiff(profileSeen, profile) : [];
+      if (diff.length === 0) {
+        notice.classList.add("hidden");
+        return;
+      }
+      const when = Math.max(...diff.map(d => profile[d.section].updatedAt || 0));
+      document.getElementById("profile-notice-text").textContent =
+        `Profile changed${when ? ` ${formatWhen(when)}` : ""}: ${describeProfileDiff(diff)}`;
+      notice.classList.remove("hidden");
+    }
+
     // Fold the shared profile into this device's copy. An answer that is open
     // for editing is left on screen; it is redrawn when the edit is saved or cancelled.
-    function adoptProfile(remote) {
+    // accept = the change was made on this device, so there is nothing to announce.
+    function adoptProfile(remote, { accept = false } = {}) {
       const merged = mergeProfiles(profile, normalizeProfile(remote));
-      if (canon(merged) === canon(profile)) return false;
-      profile = merged;
-      saveProfileLocal();
-      if (activeTab === "profile" && !profileEdit) renderProfileTab();
-      return true;
+      const changed = canon(merged) !== canon(profile);
+      if (changed) {
+        profile = merged;
+        saveProfileLocal();
+      }
+      // The first saved profile a device ever sees is taken as read.
+      if (accept || !profileSeen) saveProfileSeen(profile);
+      updateProfileNotice();
+      if (changed && activeTab === "profile" && !profileEdit) renderProfileTab();
+      return changed;
     }
 
     async function pushProfile() {
@@ -1993,6 +1966,7 @@ Focus until the next photos`;
       try {
         const { profile: merged } = await api("/profile", { method: "PUT", body: profile });
         if (merged) adoptProfile(merged);
+        if (activeTab === "profile") loadProfileHistory();
       } catch (err) {
         console.warn("Cloud profile sync failed:", err);
       }
@@ -2050,6 +2024,7 @@ Focus until the next photos`;
       if (!cloudReady) return;
       try {
         await api(`/photos/${photoEntry.id}`, { method: "PUT", body: photoEntry });
+        photosInCloud.add(photoEntry.id);
       } catch (err) {
         console.warn("Cloud photo sync failed:", err);
       }
@@ -2057,6 +2032,7 @@ Focus until the next photos`;
 
     async function deletePhotoFromCloud(id) {
       photosList = photosList.filter(p => p.id !== id);
+      photosInCloud.delete(id);
       saveLocalState();
       if (!cloudReady) return;
       try {
@@ -2071,7 +2047,10 @@ Focus until the next photos`;
     // =========================================================================
     function switchTab(tab) {
       activeTab = tab;
-      if (tab !== "profile") profileEdit = null;
+      if (tab !== "profile") {
+        profileEdit = null;
+        profileReview = null;
+      }
       ["today", "photos", "history", "profile"].forEach(t => {
         document.getElementById(`view-${t}`).classList.toggle("hidden", t !== tab);
         document.getElementById(`top-tab-${t}`).classList.toggle("active", t === tab);
@@ -2081,7 +2060,11 @@ Focus until the next photos`;
       if (tab === "today") renderTodayTab();
       if (tab === "photos") renderPhotosTab();
       if (tab === "history") renderHistoryTab();
-      if (tab === "profile") renderProfileTab();
+      if (tab === "profile") {
+        renderProfileTab();
+        renderProfileHistory();
+        loadProfileHistory();
+      }
     }
 
     function checkDateRollover() {
@@ -2247,148 +2230,24 @@ Focus until the next photos`;
     }
 
     // =========================================================================
-    // 7. GEMINI API CLIENT
+    // 7. AI COACH (requests are built in the Worker)
     // =========================================================================
-    // --- AI PROMPT BUILDERS: BEGIN (pure functions, no DOM; tested outside the page) ---
-    function sessionsBefore(workouts, today) {
-      return Object.values(workouts || {})
-        .filter(w => w && typeof w.date === "string" && w.date < today)
-        .sort((a, b) => b.date.localeCompare(a.date));
-    }
-
-    // "YYYY-MM-DD" shifted by whole days, done in UTC so no timezone can move it.
-    function shiftDateKey(dateKey, days) {
-      const d = new Date(`${dateKey}T00:00:00Z`);
-      d.setUTCDate(d.getUTCDate() + days);
-      return d.toISOString().slice(0, 10);
-    }
-
-    // Older workouts have no stored split, and "Auto" says nothing about what was trained.
-    function splitLabel(w) {
-      if (w.split && !/^auto\b/i.test(w.split)) return w.split;
-      return w.focus || w.workoutName || "Unknown";
-    }
-
-    // Last 3 sessions before today with what was prescribed and what was logged.
-    function buildDetailedHistory(workouts, today) {
-      return sessionsBefore(workouts, today).slice(0, 3).map(w => ({
-        date: w.date,
-        name: w.workoutName || "",
-        split: splitLabel(w),
-        focus: w.focus || "",
-        blocks: (Array.isArray(w.blocks) ? w.blocks : []).map(block => {
-          const out = {};
-          for (const who of ["demetrious", "wife"]) {
-            const rx = (block && block[who]) || {};
-            if (!rx.exercise) continue;
-            const logged = String(block[`${who}Actual`] ?? "").trim();
-            out[who] = {
-              ex: rx.exercise,
-              rx: rx.weight || "",
-              reps: rx.reps || "",
-              logged: logged || null,
-              done: Boolean(block[`${who}Done`])
-            };
-          }
-          return out;
-        }).filter(b => Object.keys(b).length > 0)
-      }));
-    }
-
-    // Every session in the 7 calendar days before today, oldest first.
-    function buildWeekSummary(workouts, today) {
-      const from = shiftDateKey(today, -7);
-      return sessionsBefore(workouts, today)
-        .filter(w => w.date >= from)
-        .reverse()
-        .map(w => ({ date: w.date, split: splitLabel(w), focus: w.focus || "" }));
-    }
-
-    const SPLIT_ROTATIONS = {
-      "A, B, C": ["Workout A - Squat, Push, Pull", "Workout B - Posterior Chain & Upper Chest", "Workout C - Quads, Back & Arms"],
-      "Push, Pull, Legs & Arms": ["Push Day", "Pull Day", "Legs & Arms"]
-    };
-    SPLIT_ROTATIONS["All six in order"] = [...SPLIT_ROTATIONS["A, B, C"], ...SPLIT_ROTATIONS["Push, Pull, Legs & Arms"]];
-
-    // For sessions saved before the split was stored (the July baselines are
-    // named "Workout A (Baseline)" and so on): recognise the split from the name.
-    const SPLIT_NAME_PATTERNS = {
-      "Workout A - Squat, Push, Pull": /\bworkout\s*a\b/i,
-      "Workout B - Posterior Chain & Upper Chest": /\bworkout\s*b\b/i,
-      "Workout C - Quads, Back & Arms": /\bworkout\s*c\b/i,
-      "Push Day": /\bpush\b/i,
-      "Pull Day": /\bpull\b/i,
-      "Legs & Arms": /\blegs?\b/i
-    };
-
-    function isAutoSplit(split) {
-      return /^auto\b/i.test(split || "");
-    }
-
-    function rotationPosition(w, rotation) {
-      if (w.split) return rotation.indexOf(w.split);
-      const text = `${w.workoutName || ""} ${w.focus || ""}`;
-      return rotation.findIndex(name => SPLIT_NAME_PATTERNS[name].test(text));
-    }
-
-    // "Auto" is settled here rather than left to the AI, so the same history
-    // always gives the same answer and the split that was used can be stored.
-    // It is the entry after the most recent earlier session that belongs to the
-    // rotation; sessions outside the rotation are skipped; with none, the first.
-    function resolveAutoSplit(workouts, today, rotationName) {
-      const rotation = SPLIT_ROTATIONS[rotationName] || SPLIT_ROTATIONS["A, B, C"];
-      for (const w of sessionsBefore(workouts, today)) {
-        const pos = rotationPosition(w, rotation);
-        if (pos >= 0) return { split: rotation[(pos + 1) % rotation.length], after: { date: w.date, split: rotation[pos] } };
+    // The Worker builds the request and returns the workout; the page only adds
+    // the fields the two athletes log into.
+    function prepareWorkout(workout) {
+      if (!workout || !workout.workoutName || !Array.isArray(workout.blocks) || workout.blocks.length === 0) {
+        throw new Error("The workout that came back has no blocks.");
       }
-      return { split: rotation[0], after: null };
-    }
-
-    // The split actually used for a request, plus the line that explains it to the AI.
-    function chooseSplit(workouts, today, requested, rotationName) {
-      if (!isAutoSplit(requested)) return { split: requested, line: requested };
-      const { split, after } = resolveAutoSplit(workouts, today, rotationName);
-      const why = after
-        ? `after ${after.split} on ${after.date}`
-        : "starting from its first session, since no earlier session belongs to it";
-      return { split, line: `${split} (picked automatically: next in the "${rotationName}" rotation, ${why})` };
-    }
-
-    function buildWorkoutUserPrompt({ workouts, today, split, cardioFinisher, notes }) {
-      const week = buildWeekSummary(workouts, today);
-      const history = buildDetailedHistory(workouts, today);
-      return `Generate today's workout (${today}) using ONLY the exact Hoist / UMAX / TRUE / StairMaster gym equipment inventory.
-Session Split: ${split}
-Cardio Finisher Requested: ${cardioFinisher === "None" ? "None (standard 5-min warmup only)" : cardioFinisher}
-Status / Notes: ${notes || "Both athletes ready for full intensity."}
-
-Last 7 days (${shiftDateKey(today, -7)} to ${shiftDateKey(today, -1)}), oldest first. Any date not listed was a rest day:
-${week.length ? JSON.stringify(week) : "No sessions in the last 7 days."}
-
-Last 3 sessions in detail, newest first, for progression. Each block lists each athlete's exercise: ex = exercise, rx = prescribed weight, reps = prescribed sets x reps, logged = the weight in pounds the athlete entered (null if they entered nothing; read it in the same terms as rx, e.g. per hand for dumbbells), done = whether they ticked the exercise as completed:
-${history.length ? JSON.stringify(history) : "No earlier sessions."}`;
-    }
-    // --- AI PROMPT BUILDERS: END ---
-
-    async function callGemini(payload) {
-      return api("/ai", { method: "POST", body: payload });
-    }
-
-    function parseAndValidateWorkoutJson(rawText) {
-      if (!rawText) throw new Error("Empty response from Gemini.");
-      const cleaned = rawText.replace(/^```json\s*/i, "").replace(/```$/i, "").trim();
-      const parsed = JSON.parse(cleaned);
-      if (!parsed.workoutName || !Array.isArray(parsed.blocks) || parsed.blocks.length === 0) {
-        throw new Error("Workout payload missing required blocks.");
-      }
-      parsed.blocks = parsed.blocks.map(b => ({
-        ...b,
-        demetriousDone: false,
-        demetriousActual: "",
-        wifeDone: false,
-        wifeActual: ""
-      }));
-      return parsed;
+      return {
+        ...workout,
+        blocks: workout.blocks.map(b => ({
+          ...b,
+          demetriousDone: false,
+          demetriousActual: "",
+          wifeDone: false,
+          wifeActual: ""
+        }))
+      };
     }
 
     // =========================================================================
@@ -2787,36 +2646,25 @@ ${history.length ? JSON.stringify(history) : "No earlier sessions."}`;
       hideAlert();
 
       try {
-        const chosen = chooseSplit(workoutsByDate, currentDate, split, profile.setup.rotation);
-        const userPrompt = buildWorkoutUserPrompt({
-          workouts: workoutsByDate,
-          today: currentDate,
-          split: chosen.line,
-          cardioFinisher,
-          notes
+        // The Worker reads the session history from the cloud, so this device's
+        // copy goes up first. (For a first generation the sync above already did it.)
+        if (replacing) await syncFromCloud();
+
+        // The Worker builds the whole AI request from the saved profile and
+        // history; the page only sends the three choices made on this screen.
+        const result = await api("/ai/workout", {
+          method: "POST",
+          body: { date: currentDate, split, cardioFinisher, notes: notes.slice(0, 500) }
         });
-
-        const payload = {
-          contents: [{ role: "user", parts: [{ text: userPrompt }] }],
-          systemInstruction: { parts: [{ text: buildSystemInstruction(profile) }] },
-          generationConfig: {
-            responseMimeType: "application/json",
-            responseSchema: WORKOUT_SCHEMA,
-            temperature: 0.45
-          }
-        };
-
-        const response = await callGemini(payload);
-        const rawText = response?.candidates?.[0]?.content?.parts?.[0]?.text;
-        const parsed = parseAndValidateWorkoutJson(rawText);
+        const parsed = prepareWorkout(result.workout);
 
         workoutsByDate[currentDate] = {
           ...parsed,
           date: currentDate,
           // Kept so later requests can show the AI what the week looked like.
           // With Auto, this is the split that was picked, so the rotation can carry on from it.
-          split: chosen.split,
-          autoSplit: isAutoSplit(split),
+          split: result.split || split,
+          autoSplit: Boolean(result.autoSplit),
           cardioFinisher,
           completed: false,
           generatedAt: Date.now(),
@@ -2968,31 +2816,17 @@ ${history.length ? JSON.stringify(history) : "No earlier sessions."}`;
       hideAlert();
 
       try {
-        const parts = [
-          {
-            text: `Analyze these progress photo(s) for ${profile[athlete.toLowerCase()] ? athleteName(profile, athlete.toLowerCase()) : athlete} (dates: ${athletePhotos.map(p => p.date).join(", ")}). The photos are attached in the same order as the dates. Give written feedback on what they show and the programming adjustments that follow for this athlete's Iron Protocol goal.`
-          }
-        ];
+        // The Worker reads the photos from the cloud by id, so make sure they are there.
+        for (const p of athletePhotos) {
+          if (photosInCloud.has(p.id)) continue;
+          await api(`/photos/${p.id}`, { method: "PUT", body: p });
+          photosInCloud.add(p.id);
+        }
 
-        athletePhotos.forEach(p => {
-          const base64 = p.dataUrl.split(",")[1];
-          if (base64) {
-            parts.push({
-              inlineData: {
-                mimeType: "image/jpeg",
-                data: base64
-              }
-            });
-          }
+        const { feedback } = await api("/ai/photos", {
+          method: "POST",
+          body: { athlete, photoIds: athletePhotos.map(p => p.id) }
         });
-
-        const payload = {
-          contents: [{ role: "user", parts }],
-          systemInstruction: { parts: [{ text: buildPhotoSystemInstruction(profile) }] }
-        };
-
-        const response = await callGemini(payload);
-        const feedback = response?.candidates?.[0]?.content?.parts?.[0]?.text;
         if (!feedback) throw new Error("Empty response from AI visual audit.");
 
         output.textContent = feedback;
@@ -3021,16 +2855,20 @@ ${history.length ? JSON.stringify(history) : "No earlier sessions."}`;
       const id = `profile-${section}-${field.key}`;
       const editing = profileEdit && profileEdit.section === section && profileEdit.field === field.key;
       const hint = field.hint ? `<div class="profile-hint">${escapeHtml(field.hint)}</div>` : "";
+      const display = v => (field.type === "select" ? (field.options.find(o => o[0] === v) || [v, v])[1] : v);
+      const reviewed = profileReview && profileReview[section] && Object.hasOwn(profileReview[section], field.key);
+      const previous = reviewed
+        ? `<div class="profile-previous">Previous answer: ${escapeHtml(display(profileReview[section][field.key]) || "Not set")}</div>`
+        : "";
 
       if (!editing) {
-        const shown = field.type === "select"
-          ? (field.options.find(o => o[0] === value) || [value, value])[1]
-          : value;
+        const shown = display(value);
         return `
-          <div class="profile-field">
+          <div class="profile-field ${reviewed ? "changed" : ""}">
             <div class="profile-field-main">
               <div class="field-label">${escapeHtml(field.label)}</div>
               <div class="profile-value ${shown ? "" : "unset"}">${shown ? escapeHtml(shown) : "Not set"}</div>
+              ${previous}
             </div>
             <button type="button" class="btn btn-secondary icon-btn" data-action="profile-edit"
               data-section="${section}" data-field="${field.key}" aria-label="Edit ${escapeHtml(field.label)}">${PENCIL_ICON}</button>
@@ -3067,7 +2905,11 @@ ${history.length ? JSON.stringify(history) : "No earlier sessions."}`;
       if (!root) return;
       root.innerHTML = PROFILE_LAYOUT.map(group => `
         <div class="card">
-          <h2 class="section-title" style="margin-bottom: 8px;">${escapeHtml(group.title || athleteName(profile, group.section))}</h2>
+          <h2 class="section-title">${escapeHtml(profileSectionTitle(group.section))}</h2>
+          ${profile[group.section].updatedAt
+            ? `<p class="section-subtitle">Last changed ${escapeHtml(formatWhen(profile[group.section].updatedAt))}</p>`
+            : ""}
+          <div style="height: 8px;"></div>
           ${group.fields.map(field => renderProfileField(group.section, field)).join("")}
         </div>`).join("");
     }
@@ -3093,13 +2935,107 @@ ${history.length ? JSON.stringify(history) : "No earlier sessions."}`;
         // Only this answer changes; the rest of the section is whatever was last synced.
         profile = { ...profile, [section]: { ...profile[section], [key]: value, updatedAt: Date.now() } };
         saveProfileLocal();
+        // An edit made here is not news to this device; anything else still waiting to be reviewed stays.
+        const seen = profileSeen || profile;
+        saveProfileSeen({ ...seen, [section]: { ...seen[section], [key]: value } });
+        updateProfileNotice();
         pushProfile();
         showAlert(`${field.label} saved. It will be used the next time the AI coach is asked.`, "success");
       }
       closeProfileEdit();
     }
 
+    // Open the Profile tab with the changed answers marked and the previous
+    // answer under each. Looking at them counts as having seen them.
+    function reviewProfileChanges() {
+      const diff = profileSeen ? profileDiff(profileSeen, profile) : [];
+      profileReview = {};
+      diff.forEach(d => { (profileReview[d.section] = profileReview[d.section] || {})[d.field.key] = d.from; });
+      saveProfileSeen(profile);
+      updateProfileNotice();
+      switchTab("profile");
+      const first = document.querySelector("#profile-root .profile-field.changed");
+      if (first) first.scrollIntoView({ block: "center" });
+    }
+
+    function dismissProfileNotice() {
+      saveProfileSeen(profile);
+      updateProfileNotice();
+    }
+
+    async function loadProfileHistory() {
+      if (!API_BASE) return;
+      try {
+        const { history = [] } = await api("/profile/history", { background: true });
+        profileHistory = history
+          .filter(v => v && Number.isInteger(v.id))
+          .map(v => ({ id: v.id, savedAt: Number(v.savedAt) || 0, profile: normalizeProfile(v.profile) }));
+        profileHistoryNote = "";
+      } catch (err) {
+        console.warn("Profile history unavailable:", err);
+        profileHistoryNote = "The change history is not available right now.";
+      }
+      if (activeTab === "profile") renderProfileHistory();
+    }
+
+    function renderProfileHistory() {
+      const root = document.getElementById("profile-history");
+      if (!root) return;
+      let body;
+      if (profileHistoryNote && !profileHistory) {
+        body = `<p class="section-subtitle">${escapeHtml(profileHistoryNote)}</p>`;
+      } else if (!profileHistory) {
+        body = `<p class="section-subtitle">Loading&hellip;</p>`;
+      } else if (profileHistory.length === 0) {
+        body = `<p class="section-subtitle">No earlier versions yet. Each change to the profile is kept here so it can be undone.</p>`;
+      } else {
+        body = profileHistory.map(version => {
+          const diff = profileDiff(version.profile, profile);
+          return `
+            <div class="profile-field" style="flex-wrap: wrap;">
+              <div class="profile-field-main">
+                <div class="profile-value">In use until ${escapeHtml(formatWhen(version.savedAt))}</div>
+                <div class="profile-hint">${diff.length
+                  ? `Differs from the current profile in ${escapeHtml(describeProfileDiff(diff))}`
+                  : "Same answers as the current profile"}</div>
+              </div>
+              <button type="button" class="btn btn-secondary" data-action="profile-restore" data-id="${version.id}" ${diff.length ? "" : "disabled"}>Restore this version</button>
+            </div>`;
+        }).join("");
+      }
+      root.innerHTML = `
+        <div class="card">
+          <h2 class="section-title">Change history</h2>
+          <p class="section-subtitle" style="margin-bottom: 8px;">Earlier versions of the profile, newest first. The last 20 are kept.</p>
+          ${body}
+        </div>`;
+    }
+
+    async function restoreProfileVersion(id) {
+      const version = (profileHistory || []).find(v => v.id === id);
+      if (!version) return;
+      if (!window.confirm(`Put the profile back to how it was until ${formatWhen(version.savedAt)}? The current answers stay in the change history.`)) return;
+      try {
+        const { profile: restored } = await api("/profile/restore", { method: "POST", body: { id } });
+        profileEdit = null;
+        profileReview = null;
+        adoptProfile(restored, { accept: true });
+        renderProfileTab();
+        showAlert("That version of the profile is in use again on both phones.", "success");
+      } catch (err) {
+        showAlert(`Could not restore that version: ${err.message}`, "error");
+      }
+      loadProfileHistory();
+    }
+
     function bindProfileEvents() {
+      document.getElementById("profile-notice-review").addEventListener("click", reviewProfileChanges);
+      document.getElementById("profile-notice-dismiss").addEventListener("click", dismissProfileNotice);
+      document.getElementById("profile-history").addEventListener("click", e => {
+        const btn = e.target.closest("[data-action='profile-restore']");
+        if (btn) restoreProfileVersion(Number(btn.dataset.id));
+      });
+
       const root = document.getElementById("profile-root");
       root.addEventListener("click", e => {
         const btn = e.target.closest("[data-action]");
@@ -3419,6 +3355,7 @@ ${history.length ? JSON.stringify(history) : "No earlier sessions."}`;
     loadLocalState();
     bindEvents();
     renderTodayTab();
+    updateProfileNotice();
     syncFromCloud();
     // While the page is open, pick up what the other phone logs.
     setInterval(() => {
