@@ -2009,6 +2009,69 @@ RULES:
         ctx.fillStyle = "#f8fafc";
         ctx.font = `800 30px ${FONT}`;
         let by = y + 94;
+        bl.exerciseLines.forEach(line => {
+          ctx.fillText(line, PAD + 28, by);
+          by += 38;
+        });
+
+        // Prescription (weight and reps), with the logged result on the right
+        ctx.font = `700 24px ${FONT}`;
+        ctx.fillStyle = accent;
+        ctx.fillText([bl.weight, bl.reps].filter(Boolean).join("  •  "), PAD + 28, by + 4);
+        if (bl.actual) {
+          const actualLabel = `Logged: ${bl.actual}`;
+          ctx.fillStyle = "#10b981";
+          const aw = ctx.measureText(actualLabel).width;
+          ctx.fillText(actualLabel, PAD + INNER_W - 28 - aw, by + 4);
+        }
+        by += 44;
+
+        // Coaching notes
+        if (bl.noteLines.length) {
+          ctx.fillStyle = "#94a3b8";
+          ctx.font = `500 23px ${FONT}`;
+          bl.noteLines.forEach(line => {
+            ctx.fillText(line, PAD + 28, by);
+            by += 32;
+          });
+        }
+
+        y += bl.height + 20;
+      });
+
+      // 4. Post-Workout Mission Card
+      drawRoundedRect(ctx, PAD, y, INNER_W, missionH, 20);
+      ctx.fillStyle = accentSoft;
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = accent;
+      ctx.stroke();
+
+      ctx.fillStyle = isHusband ? "#93c5fd" : "#fda4af";
+      ctx.font = `800 22px ${FONT}`;
+      ctx.fillText("POST-WORKOUT MISSION", PAD + 28, y + 44);
+
+      ctx.fillStyle = "#e2e8f0";
+      ctx.font = `500 24px ${FONT}`;
+      let my = y + 84;
+      wrappedMission.forEach(lines => {
+        lines.forEach(line => {
+          ctx.fillText(line, PAD + 28, my);
+          my += 34;
+        });
+        my += 10;
+      });
+
+      y += missionH;
+
+      // Footer
+      ctx.fillStyle = "#64748b";
+      ctx.font = `600 20px ${FONT}`;
+      ctx.fillText("IRON PROTOCOL", PAD, y + 44);
+
+      return canvas.toDataURL("image/png");
+    }
+
     function dataUrlToBlob(dataUrl) {
       const parts = dataUrl.split(",");
       const mimeMatch = parts[0].match(/:(.*?);/);
