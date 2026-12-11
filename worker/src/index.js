@@ -6,6 +6,71 @@ const MAX_BODY_BYTES = 8 * 1024 * 1024; // two compressed photos fit well inside
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const ID_RE = /^[A-Za-z0-9_-]{1,80}$/;
 
+const ATHLETES = ["demetrious", "wife"];
+
+// Combine two copies of the same day's workout without losing either person's
+// log. A regenerated workout (newer generatedAt) replaces the old one outright.
+// Otherwise each athlete's tick and logged weight in each block is taken from
+// whichever copy that athlete touched last.
+function mergeWorkouts(a, b) {
+  if (!a) return b;
+  if (!b) return a;
+  const ga = a.generatedAt || 0, gb = b.generatedAt || 0;
+  if (ga !== gb) return ga > gb ? a : b;
+
+  const base = (b.updatedAt || 0) >= (a.updatedAt || 0) ? b : a;
+  const other = base === a ? b : a;
+  const out = { ...base };
+
+  if (Array.isArray(a.blocks) && Array.isArray(b.blocks) && a.blocks.length === b.blocks.length) {
+    out.blocks = base.blocks.map((block, i) => {
+      const theirs = other.blocks[i] || {};
+      const merged = { ...block };
+      for (const who of ATHLETES) {
+        if ((theirs[`${who}At`] || 0) > (block[`${who}At`] || 0)) {
+          merged[`${who}Done`] = Boolean(theirs[`${who}Done`]);
+          merged[`${who}Actual`] = theirs[`${who}Actual`] || "";
+          merged[`${who}At`] = theirs[`${who}At`];
+        }
+      }
+      return merged;
+    });
+  }
+
+  if (a.completed || b.completed) {
+    out.completed = true;
+    out.completedAt = Math.max(a.completedAt || 0, b.completedAt || 0) || Date.now();
+  }
+  out.updatedAt = Math.max(a.updatedAt || 0, b.updatedAt || 0);
+  return out;
+}
+
+// Save a workout by merging it into what is stored. The update only applies if
+// the row is still what we read, so two phones saving at once cannot overwrite
+// each other; the loser simply merges again.
+async function putWorkout(env, date, incoming, onlyIfAbsent) {
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const row = await env.DB.prepare("SELECT data FROM workouts WHERE date = ?1").bind(date).first();
+    if (!row) {
+      const res = await env.DB.prepare(
+        "INSERT INTO workouts (date, data, updated_at) VALUES (?1, ?2, ?3) ON CONFLICT(date) DO NOTHING",
+      ).bind(date, JSON.stringify(incoming), Number(incoming.updatedAt) || Date.now()).run();
+      if (res.meta.changes === 1) return incoming;
+      continue;
+    }
+    const current = JSON.parse(row.data);
+    if (onlyIfAbsent) return current;
+    const merged = mergeWorkouts(current, incoming);
+    const text = JSON.stringify(merged);
+    if (text === row.data) return merged;
+    const res = await env.DB.prepare(
+      "UPDATE workouts SET data = ?1, updated_at = ?2 WHERE date = ?3 AND data = ?4",
+    ).bind(text, Number(merged.updatedAt) || Date.now(), date, row.data).run();
+    if (res.meta.changes === 1) return merged;
+  }
+  throw Object.assign(new Error("The workout is being saved from several places at once. Try again."), { status: 409 });
+}
+
 function corsHeaders(env, origin) {
   const allowed = (env.ALLOWED_ORIGINS || "").split(",").map(s => s.trim()).filter(Boolean);
   const headers = {
@@ -80,14 +145,8 @@ async function route(request, env, url) {
       if (method === "PUT") {
         const data = await readJson(request);
         data.date = key;
-        const updatedAt = Number(data.updatedAt) || Date.now();
-        // Keep whichever copy was edited last, so an old tab cannot undo a newer log.
-        await env.DB.prepare(
-          `INSERT INTO workouts (date, data, updated_at) VALUES (?1, ?2, ?3)
-           ON CONFLICT(date) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at
-           WHERE excluded.updated_at >= workouts.updated_at`,
-        ).bind(key, JSON.stringify(data), updatedAt).run();
-        return { body: { ok: true } };
+        const workout = await putWorkout(env, key, data, url.searchParams.get("ifAbsent") === "1");
+        return { body: { ok: true, workout } };
       }
     }
   }

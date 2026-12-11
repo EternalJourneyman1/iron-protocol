@@ -1403,6 +1403,7 @@ RULES:
     let lastPreviewBlobUrl = "";
     let lastPreviewFilename = "";
     let cloudReady = false;
+    let resettingDay = false; // true only while the user has chosen to replace today's workout
 
     // =========================================================================
     // 3. UI HELPERS & ALERTS
@@ -1471,6 +1472,80 @@ RULES:
       }
     }
 
+    const ATHLETES = ["demetrious", "wife"];
+
+    // Combine two copies of the same day's workout without losing either person's
+    // log. A regenerated workout (newer generatedAt) replaces the old one outright.
+    // Otherwise each athlete's tick and logged weight in each block is taken from
+    // whichever copy that athlete touched last.
+    function mergeWorkouts(a, b) {
+      if (!a) return b;
+      if (!b) return a;
+      const ga = a.generatedAt || 0, gb = b.generatedAt || 0;
+      if (ga !== gb) return ga > gb ? a : b;
+
+      const base = (b.updatedAt || 0) >= (a.updatedAt || 0) ? b : a;
+      const other = base === a ? b : a;
+      const out = { ...base };
+
+      if (Array.isArray(a.blocks) && Array.isArray(b.blocks) && a.blocks.length === b.blocks.length) {
+        out.blocks = base.blocks.map((block, i) => {
+          const theirs = other.blocks[i] || {};
+          const merged = { ...block };
+          for (const who of ATHLETES) {
+            if ((theirs[`${who}At`] || 0) > (block[`${who}At`] || 0)) {
+              merged[`${who}Done`] = Boolean(theirs[`${who}Done`]);
+              merged[`${who}Actual`] = theirs[`${who}Actual`] || "";
+              merged[`${who}At`] = theirs[`${who}At`];
+            }
+          }
+          return merged;
+        });
+      }
+
+      if (a.completed || b.completed) {
+        out.completed = true;
+        out.completedAt = Math.max(a.completedAt || 0, b.completedAt || 0) || Date.now();
+      }
+      out.updatedAt = Math.max(a.updatedAt || 0, b.updatedAt || 0);
+      return out;
+    }
+
+    // Same content regardless of key order, for "did anything change?" checks.
+    function canon(value) {
+      if (Array.isArray(value)) return `[${value.map(canon).join(",")}]`;
+      if (value && typeof value === "object") {
+        return `{${Object.keys(value).sort().map(k => `${JSON.stringify(k)}:${canon(value[k])}`).join(",")}}`;
+      }
+      return JSON.stringify(value === undefined ? null : value);
+    }
+
+    function isTyping() {
+      const el = document.activeElement;
+      return Boolean(el && ["INPUT", "TEXTAREA"].includes(el.tagName));
+    }
+
+    // Fold a copy from the cloud into this device's copy. Returns true if this device's copy changed.
+    function adoptWorkout(remote) {
+      if (!remote || !remote.date) return false;
+      const local = workoutsByDate[remote.date];
+      const merged = mergeWorkouts(local, remote);
+      if (local && canon(merged) === canon(local)) return false;
+      workoutsByDate[remote.date] = merged;
+      return true;
+    }
+
+    function redrawAfterSync() {
+      saveLocalState();
+      // Do not redraw over a field that is being typed in right now.
+      if (isTyping()) return;
+      // A workout that exists for today is always what Today shows.
+      if (workoutsByDate[currentDate] && !resettingDay) showPromptView = false;
+      if (activeTab === "today") renderTodayTab();
+      if (activeTab === "history") renderHistoryTab();
+      if (activeTab === "photos") renderPhotosTab();
+    }
+
     function getPasscode(forceAsk = false) {
       let code = forceAsk ? "" : (localStorage.getItem(PASSCODE_STORAGE_KEY) || "");
       if (!code) {
@@ -1507,7 +1582,7 @@ RULES:
       return data;
     }
 
-    // Pull the shared copy, keep whichever side was edited last, and upload
+    // Pull the shared copy, merge it with this device's copy, and upload
     // anything this device has that the cloud does not.
     async function syncFromCloud() {
       if (!API_BASE) return;
@@ -1520,18 +1595,11 @@ RULES:
         workouts.forEach(remote => {
           if (!remote || !remote.date) return;
           cloudDates.add(remote.date);
-          const local = workoutsByDate[remote.date];
-          if (!local || (remote.updatedAt || 0) > (local.updatedAt || 0)) {
-            workoutsByDate[remote.date] = remote;
-            changed = true;
-          } else if ((local.updatedAt || 0) > (remote.updatedAt || 0)) {
-            api(`/workouts/${remote.date}`, { method: "PUT", body: local }).catch(err => console.warn("Cloud workout sync failed:", err));
-          }
+          if (adoptWorkout(remote)) changed = true;
+          if (canon(workoutsByDate[remote.date]) !== canon(remote)) pushWorkout(remote.date);
         });
         Object.keys(workoutsByDate).forEach(dateKey => {
-          if (!cloudDates.has(dateKey)) {
-            api(`/workouts/${dateKey}`, { method: "PUT", body: workoutsByDate[dateKey] }).catch(err => console.warn("Cloud workout sync failed:", err));
-          }
+          if (!cloudDates.has(dateKey)) pushWorkout(dateKey);
         });
 
         const cloudIds = new Set(photos.map(ph => ph.id));
@@ -1545,36 +1613,44 @@ RULES:
           changed = true;
         }
 
-        if (changed) {
-          saveLocalState();
-          // Do not redraw over a workout that is being filled in right now.
-          const typing = document.activeElement && ["INPUT", "TEXTAREA"].includes(document.activeElement.tagName);
-          if (!typing) {
-            showPromptView = showPromptView && !workoutsByDate[currentDate];
-            if (activeTab === "today") renderTodayTab();
-            if (activeTab === "history") renderHistoryTab();
-            if (activeTab === "photos") renderPhotosTab();
-          }
-        }
+        if (changed) redrawAfterSync();
       } catch (err) {
         console.warn("Cloud sync unavailable, using this device's storage:", err);
       }
     }
 
-    function persistWorkout(dateKey, immediate = false) {
+    // Send one day's workout up. The server merges it with what the other
+    // phone saved and sends the combined result back.
+    async function pushWorkout(dateKey, { onlyIfAbsent = false } = {}) {
+      if (!cloudReady || !workoutsByDate[dateKey]) return;
+      try {
+        const { workout } = await api(`/workouts/${dateKey}${onlyIfAbsent ? "?ifAbsent=1" : ""}`, {
+          method: "PUT",
+          body: workoutsByDate[dateKey]
+        });
+        if (onlyIfAbsent && workout && (workout.generatedAt || 0) !== (workoutsByDate[dateKey].generatedAt || 0)) {
+          // Someone else generated today's workout first; theirs stands.
+          workoutsByDate[dateKey] = workout;
+          redrawAfterSync();
+          showAlert("Today's workout was already generated on another device, so that one is shown.", "info");
+        } else if (adoptWorkout(workout)) {
+          redrawAfterSync();
+        }
+      } catch (err) {
+        console.warn("Cloud workout sync failed:", err);
+      }
+    }
+
+    function persistWorkout(dateKey, immediate = false, options = {}) {
       if (workoutsByDate[dateKey]) workoutsByDate[dateKey].updatedAt = Date.now();
       saveLocalState();
       if (!cloudReady || !workoutsByDate[dateKey]) return;
 
-      const writeDoc = () =>
-        api(`/workouts/${dateKey}`, { method: "PUT", body: workoutsByDate[dateKey] })
-          .catch(err => console.warn("Cloud workout sync failed:", err));
-
       clearTimeout(syncTimer);
       if (immediate) {
-        writeDoc();
+        pushWorkout(dateKey, options);
       } else {
-        syncTimer = setTimeout(writeDoc, 450);
+        syncTimer = setTimeout(() => pushWorkout(dateKey, options), 450);
       }
     }
 
@@ -1620,6 +1696,7 @@ RULES:
       if (latestDate !== currentDate) {
         currentDate = latestDate;
         showPromptView = !workoutsByDate[currentDate];
+        resettingDay = false;
         renderTodayTab();
         showAlert(`New day detected (${currentDate}). Ready to generate today's workout!`, "info");
       }
@@ -1659,7 +1736,7 @@ RULES:
         activeView.classList.toggle("hidden", !showingActive);
         headerPromptBtn.classList.toggle("hidden", !showingActive);
         returnBtn.classList.toggle("hidden", !workout || showingActive);
-        genBtn.textContent = workout ? "Generate New Workout" : "Generate Today's Workout";
+        genBtn.textContent = workout ? "Reset Day & Generate New Workout" : "Generate Today's Workout";
 
         if (!showingActive || !workout) return;
 
@@ -2174,6 +2251,23 @@ RULES:
       const cardioFinisher = document.getElementById("cardio-finisher-select").value;
       const notes = document.getElementById("notes-input").value.trim();
 
+      const replacing = Boolean(workoutsByDate[currentDate]);
+      if (!replacing) {
+        // Another device may already have generated today's workout.
+        await syncFromCloud();
+        if (workoutsByDate[currentDate]) {
+          showPromptView = false;
+          resettingDay = false;
+          renderTodayTab();
+          showAlert("Today's workout was already generated, so it is shown here. Use Prompt to reset the day if you want a different one.", "info");
+          return;
+        }
+      } else if (!window.confirm(
+        `Reset ${currentDate}? This replaces today's workout for both of you and clears everything logged in it.`
+      )) {
+        return;
+      }
+
       btn.disabled = true;
       btn.innerHTML = `<span class="spinner"></span> Generating...`;
       hideAlert();
@@ -2209,11 +2303,14 @@ Recent Sessions (avoid repeating identical movements): ${JSON.stringify(recentHi
           ...parsed,
           date: currentDate,
           completed: false,
+          generatedAt: Date.now(),
           updatedAt: Date.now()
         };
 
         showPromptView = false;
-        persistWorkout(currentDate, true);
+        resettingDay = false;
+        // A first generation never replaces one that reached the cloud before it; a reset does.
+        persistWorkout(currentDate, true, { onlyIfAbsent: !replacing });
         renderTodayTab();
         showAlert(`Workout generated and saved for ${currentDate}.`, "success");
       } catch (err) {
@@ -2221,7 +2318,7 @@ Recent Sessions (avoid repeating identical movements): ${JSON.stringify(recentHi
         showAlert(`Could not generate workout: ${err.message}`, "error");
       } finally {
         btn.disabled = false;
-        btn.textContent = workoutsByDate[currentDate] ? "Generate New Workout" : "Generate Today's Workout";
+        btn.textContent = workoutsByDate[currentDate] ? "Reset Day & Generate New Workout" : "Generate Today's Workout";
       }
     }
 
@@ -2537,6 +2634,7 @@ Recent Sessions (avoid repeating identical movements): ${JSON.stringify(recentHi
       // Prompt navigation buttons
       const openPrompt = () => {
         showPromptView = true;
+        resettingDay = true;
         switchTab("today");
       };
       document.getElementById("header-prompt-btn").addEventListener("click", openPrompt);
@@ -2546,6 +2644,7 @@ Recent Sessions (avoid repeating identical movements): ${JSON.stringify(recentHi
       document.getElementById("return-to-workout-btn").addEventListener("click", () => {
         if (workoutsByDate[currentDate]) {
           showPromptView = false;
+          resettingDay = false;
           renderTodayTab();
         }
       });
@@ -2606,6 +2705,7 @@ Recent Sessions (avoid repeating identical movements): ${JSON.stringify(recentHi
           if (!workout || !workout.blocks[bIdx]) return;
 
           workout.blocks[bIdx][`${athlete}Done`] = target.checked;
+          workout.blocks[bIdx][`${athlete}At`] = Date.now();
           const row = target.closest(".athlete-row");
           if (row) row.classList.toggle("done", target.checked);
 
@@ -2626,6 +2726,7 @@ Recent Sessions (avoid repeating identical movements): ${JSON.stringify(recentHi
           if (!workout || !workout.blocks[bIdx]) return;
 
           workout.blocks[bIdx][`${athlete}Actual`] = target.value;
+          workout.blocks[bIdx][`${athlete}At`] = Date.now();
           persistWorkout(currentDate, false);
         } catch (err) {
           console.error("actual-weight error:", err);
@@ -2681,6 +2782,10 @@ Recent Sessions (avoid repeating identical movements): ${JSON.stringify(recentHi
     bindEvents();
     renderTodayTab();
     syncFromCloud();
+    // While the page is open, pick up what the other phone logs.
+    setInterval(() => {
+      if (document.visibilityState === "visible") syncFromCloud();
+    }, 15000);
   </script>
 </body>
 </html>
