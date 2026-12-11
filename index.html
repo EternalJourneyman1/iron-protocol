@@ -1203,6 +1203,27 @@
     </div>
   </div>
 
+  <!-- ==================== PASSCODE MODAL ==================== -->
+  <div id="passcode-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="passcode-title" style="z-index: 200;">
+    <form id="passcode-form" class="modal-dialog" style="max-width: 420px;" autocomplete="off">
+      <div class="modal-header">
+        <h2 id="passcode-title" class="section-title" style="font-size: 17px;">Household Passcode</h2>
+      </div>
+      <div class="modal-body">
+        <p id="passcode-message" style="font-size: 14px; color: #cbd5e1;"></p>
+        <label for="passcode-input" class="field-label">Passcode</label>
+        <input id="passcode-input" type="password" class="input-control" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" required />
+        <label style="display: flex; align-items: center; gap: 8px; font-size: 13px; color: #cbd5e1;">
+          <input id="passcode-show" type="checkbox" /> Show passcode
+        </label>
+      </div>
+      <div class="modal-footer">
+        <button type="button" id="passcode-cancel" class="btn btn-secondary">Cancel</button>
+        <button type="submit" class="btn btn-primary">Continue</button>
+      </div>
+    </form>
+  </div>
+
   <!-- ==================== WORKOUT CARD PREVIEW MODAL ==================== -->
   <div id="card-preview-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="card-preview-title">
     <div class="modal-dialog" style="max-width: 720px;">
@@ -1836,23 +1857,63 @@ Focus until the next photos`;
       if (activeTab === "photos") renderPhotosTab();
     }
 
-    function getPasscode(forceAsk = false) {
-      let code = forceAsk ? "" : (localStorage.getItem(PASSCODE_STORAGE_KEY) || "");
-      if (!code) {
-        code = (window.prompt(
-          forceAsk
-            ? "That passcode was not accepted. Enter the Iron Protocol household passcode:"
-            : "Enter the Iron Protocol household passcode to turn on the AI coach and sync:"
-        ) || "").trim();
-        if (code) localStorage.setItem(PASSCODE_STORAGE_KEY, code);
-      }
-      return code;
+    // Ask for the passcode in a dialog with a masked field. Only one dialog is
+    // open at a time; every caller waiting on it gets the same answer.
+    let passcodeAsk = null;
+    let passcodeDeclinedAt = 0;
+
+    function askPasscode(rejected) {
+      if (passcodeAsk) return passcodeAsk;
+      const modal = document.getElementById("passcode-modal");
+      const form = document.getElementById("passcode-form");
+      const input = document.getElementById("passcode-input");
+      const show = document.getElementById("passcode-show");
+      const message = document.getElementById("passcode-message");
+      message.textContent = rejected
+        ? "That passcode was not accepted. Enter the household passcode again."
+        : "Enter the household passcode to turn on the AI coach and sync.";
+      input.value = "";
+      input.type = "password";
+      show.checked = false;
+      modal.classList.remove("hidden");
+      setTimeout(() => input.focus(), 0);
+
+      passcodeAsk = new Promise(resolve => {
+        const finish = code => {
+          form.removeEventListener("submit", onSubmit);
+          cancel.removeEventListener("click", onCancel);
+          show.removeEventListener("change", onShow);
+          modal.classList.add("hidden");
+          input.value = "";
+          passcodeAsk = null;
+          if (code) localStorage.setItem(PASSCODE_STORAGE_KEY, code);
+          else passcodeDeclinedAt = Date.now();
+          resolve(code);
+        };
+        const cancel = document.getElementById("passcode-cancel");
+        const onSubmit = e => { e.preventDefault(); const code = input.value.trim(); if (code) finish(code); };
+        const onCancel = () => finish("");
+        const onShow = () => { input.type = show.checked ? "text" : "password"; };
+        form.addEventListener("submit", onSubmit);
+        cancel.addEventListener("click", onCancel);
+        show.addEventListener("change", onShow);
+      });
+      return passcodeAsk;
+    }
+
+    // background = a timed sync rather than something the user just pressed;
+    // after a cancel those stay quiet for a minute instead of asking again.
+    async function getPasscode({ forceAsk = false, background = false } = {}) {
+      const stored = forceAsk ? "" : (localStorage.getItem(PASSCODE_STORAGE_KEY) || "");
+      if (stored) return stored;
+      if (background && !passcodeAsk && Date.now() - passcodeDeclinedAt < 60000) return "";
+      return askPasscode(forceAsk);
     }
 
     // One place for every call to the API. Asks for the passcode again once if it is rejected.
-    async function api(path, { method = "GET", body, retry = true } = {}) {
+    async function api(path, { method = "GET", body, retry = true, background = false } = {}) {
       if (!API_BASE) throw new Error("The cloud service is not set up for this page yet.");
-      const passcode = getPasscode();
+      const passcode = await getPasscode({ background });
       if (!passcode) throw new Error("A passcode is needed for the AI coach and sync.");
       const res = await fetch(`${API_BASE}${path}`, {
         method,
@@ -1860,8 +1921,14 @@ Focus until the next photos`;
         body: body === undefined ? undefined : JSON.stringify(body)
       });
       if (res.status === 401) {
-        localStorage.removeItem(PASSCODE_STORAGE_KEY);
-        if (retry && getPasscode(true)) return api(path, { method, body, retry: false });
+        // Another request may already have replaced a rejected passcode; use that one.
+        const current = localStorage.getItem(PASSCODE_STORAGE_KEY) || "";
+        if (current && current !== passcode) {
+          if (retry) return api(path, { method, body, retry: false, background });
+        } else {
+          localStorage.removeItem(PASSCODE_STORAGE_KEY);
+          if (retry && await getPasscode({ forceAsk: true, background })) return api(path, { method, body, retry: false, background });
+        }
         throw new Error("Wrong passcode.");
       }
       const data = await res.json().catch(() => ({}));
@@ -1877,7 +1944,7 @@ Focus until the next photos`;
     async function syncFromCloud() {
       if (!API_BASE) return;
       try {
-        const [{ workouts = [] }, { photos = [] }] = await Promise.all([api("/workouts"), api("/photos")]);
+        const [{ workouts = [] }, { photos = [] }] = await Promise.all([api("/workouts", { background: true }), api("/photos", { background: true })]);
         cloudReady = true;
         syncProfile(); // on its own, so a profile problem never holds up workouts and photos
 
@@ -1933,7 +2000,7 @@ Focus until the next photos`;
 
     async function syncProfile() {
       try {
-        const { profile: remote } = await api("/profile");
+        const { profile: remote } = await api("/profile", { background: true });
         if (remote) adoptProfile(remote);
         const theirs = normalizeProfile(remote);
         // Upload only what has been edited here and is newer than the shared copy.
