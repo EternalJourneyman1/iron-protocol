@@ -362,6 +362,7 @@ const PROMPT_OUTPUT_FORMAT = `OUTPUT FORMAT:
   - Selectorized machines and cable stations: stack pounds, e.g. "90 lb stack".
   - Smith machine: plates loaded on each side, with the bar extra, e.g. "25 lb per side + bar".
   - Bodyweight and other unloaded work (including cardio machines): "Bodyweight".
+- Each athlete gets exactly one exercise per block. Never join two exercises in one entry (no "+" or "superset with"); give required extra work, such as core stabilization, a block of its own.
 - "reps" is always sets x rep range, e.g. "3 x 10-12". For per-side work add "/side" (e.g. "3 x 10/side"); for timed work put the time in place of the rep range (e.g. "1 x 10 min").
 - "notes" carries the coaching cue for the exercise, plus any statement the rules above ask for (a starting weight, a change made because of the athletes' notes, work lightened for weekly balance). Keep it to one or two short sentences.`;
 
@@ -711,6 +712,9 @@ async function takeAiAllowance(env, kind, max) {
 
 // Send a request this Worker built and return the model's text. Errors are
 // short and say nothing about the key, the request or the provider's reply.
+// The provider occasionally hangs; give up rather than leave the page waiting.
+const AI_TIMEOUT_MS = 60000;
+
 async function callGemini(env, payload, refund) {
   let upstream;
   try {
@@ -719,10 +723,12 @@ async function callGemini(env, payload, refund) {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
       body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(AI_TIMEOUT_MS),
     });
   } catch (err) {
     await refund();
     if (err && err.status) throw err;
+    if (err && err.name === "TimeoutError") throw fail(504, "The AI service took too long to answer. Try again.");
     throw fail(502, "The AI service could not be reached. Try again in a minute.");
   }
   if (!upstream.ok) {
@@ -731,7 +737,15 @@ async function callGemini(env, payload, refund) {
     if (upstream.status === 429) throw fail(502, "The AI service is busy or over its quota. Try again later.");
     throw fail(502, `The AI service returned an error (HTTP ${upstream.status}). Try again in a minute.`);
   }
-  const data = await upstream.json().catch(() => null);
+  let data = null;
+  try {
+    data = await upstream.json();
+  } catch (err) {
+    if (err && err.name === "TimeoutError") {
+      await refund();
+      throw fail(504, "The AI service took too long to answer. Try again.");
+    }
+  }
   const text = data?.candidates?.[0]?.content?.parts?.map(p => (typeof p.text === "string" ? p.text : "")).join("") || "";
   if (!text.trim()) throw fail(502, "The AI service returned an empty answer. Try again.");
   return text;
