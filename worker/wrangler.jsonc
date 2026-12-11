@@ -10,6 +10,6 @@
   },
   // GEMINI_API_KEY and APP_PASSCODE are Worker secrets; they are never stored in this repository.
   "d1_databases": [
-    { "binding": "DB", "database_name": "iron-protocol", "database_id": "REPLACE_WITH_D1_ID" }
+    { "binding": "DB", "database_name": "iron-protocol", "database_id": "1350432d-a470-42ca-99d7-df3ac83bef62" }
   ]
 }
