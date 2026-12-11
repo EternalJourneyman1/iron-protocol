@@ -1,0 +1,15 @@
+{
+  "name": "iron-protocol-api",
+  "main": "src/index.js",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": true,
+  "vars": {
+    // Only pages served from these origins may call the API.
+    "ALLOWED_ORIGINS": "https://eternaljourneyman1.github.io",
+    "GEMINI_MODEL": "gemini-3-flash-preview"
+  },
+  // GEMINI_API_KEY and APP_PASSCODE are Worker secrets; they are never stored in this repository.
+  "d1_databases": [
+    { "binding": "DB", "database_name": "iron-protocol", "database_id": "REPLACE_WITH_D1_ID" }
+  ]
+}

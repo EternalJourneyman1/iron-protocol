@@ -1174,16 +1174,13 @@
 
   <!-- ==================== APPLICATION SCRIPT ==================== -->
   <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-    import { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
-
     // =========================================================================
     // 1. CONSTANTS & CONFIGURATION
     // =========================================================================
-    const GEMINI_API_KEY = ""; // Provided at runtime by environment
-    const GEMINI_MODEL = "gemini-3-flash-preview";
-    const GEMINI_URL = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${GEMINI_API_KEY}`;
+    // The AI key and the shared data live behind this API, never in the page.
+    // Leave empty to run on this device only (no AI, no sync).
+    const API_BASE = "";
+    const PASSCODE_STORAGE_KEY = "iron_protocol_passcode";
     const LOCAL_STORAGE_KEY = "iron_protocol_fullgym_v3";
 
     const SYSTEM_INSTRUCTION = `You are the elite coaching logic engine for the Iron Protocol fitness app. Generate precise, progressive workouts for two athletes: Demetrious and his Wife, strictly using ONLY the exact gym equipment listed below.
@@ -1405,10 +1402,7 @@ RULES:
     let lastPreviewBlob = null;
     let lastPreviewBlobUrl = "";
     let lastPreviewFilename = "";
-    let currentUser = null;
-    const appId = typeof __app_id !== "undefined" ? __app_id : "iron-protocol-app";
-    let db = null;
-    let auth = null;
+    let cloudReady = false;
 
     // =========================================================================
     // 3. UI HELPERS & ALERTS
@@ -1437,7 +1431,7 @@ RULES:
     }
 
     // =========================================================================
-    // 4. LOCAL STORAGE & FIREBASE FIRESTORE SYNC
+    // 4. LOCAL STORAGE & CLOUD SYNC
     // =========================================================================
     function loadLocalState() {
       try {
@@ -1477,80 +1471,104 @@ RULES:
       }
     }
 
-    async function initFirebase() {
-      try {
-        if (typeof __firebase_config === "undefined" || !__firebase_config) return;
-        const firebaseConfig = JSON.parse(__firebase_config);
-        const app = initializeApp(firebaseConfig);
-        auth = getAuth(app);
-        db = getFirestore(app);
+    function getPasscode(forceAsk = false) {
+      let code = forceAsk ? "" : (localStorage.getItem(PASSCODE_STORAGE_KEY) || "");
+      if (!code) {
+        code = (window.prompt(
+          forceAsk
+            ? "That passcode was not accepted. Enter the Iron Protocol household passcode:"
+            : "Enter the Iron Protocol household passcode to turn on the AI coach and sync:"
+        ) || "").trim();
+        if (code) localStorage.setItem(PASSCODE_STORAGE_KEY, code);
+      }
+      return code;
+    }
 
-        if (typeof __initial_auth_token !== "undefined" && __initial_auth_token) {
-          const cred = await signInWithCustomToken(auth, __initial_auth_token);
-          currentUser = cred.user;
-        } else {
-          const cred = await signInAnonymously(auth);
-          currentUser = cred.user;
+    // One place for every call to the API. Asks for the passcode again once if it is rejected.
+    async function api(path, { method = "GET", body, retry = true } = {}) {
+      if (!API_BASE) throw new Error("The cloud service is not set up for this page yet.");
+      const passcode = getPasscode();
+      if (!passcode) throw new Error("A passcode is needed for the AI coach and sync.");
+      const res = await fetch(`${API_BASE}${path}`, {
+        method,
+        headers: { "Content-Type": "application/json", "X-Passcode": passcode },
+        body: body === undefined ? undefined : JSON.stringify(body)
+      });
+      if (res.status === 401) {
+        localStorage.removeItem(PASSCODE_STORAGE_KEY);
+        if (retry && getPasscode(true)) return api(path, { method, body, retry: false });
+        throw new Error("Wrong passcode.");
+      }
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const message = typeof data?.error === "string" ? data.error : data?.error?.message;
+        throw new Error(message || `The service returned HTTP ${res.status}`);
+      }
+      return data;
+    }
+
+    // Pull the shared copy, keep whichever side was edited last, and upload
+    // anything this device has that the cloud does not.
+    async function syncFromCloud() {
+      if (!API_BASE) return;
+      try {
+        const [{ workouts = [] }, { photos = [] }] = await Promise.all([api("/workouts"), api("/photos")]);
+        cloudReady = true;
+
+        const cloudDates = new Set();
+        let changed = false;
+        workouts.forEach(remote => {
+          if (!remote || !remote.date) return;
+          cloudDates.add(remote.date);
+          const local = workoutsByDate[remote.date];
+          if (!local || (remote.updatedAt || 0) > (local.updatedAt || 0)) {
+            workoutsByDate[remote.date] = remote;
+            changed = true;
+          } else if ((local.updatedAt || 0) > (remote.updatedAt || 0)) {
+            api(`/workouts/${remote.date}`, { method: "PUT", body: local }).catch(err => console.warn("Cloud workout sync failed:", err));
+          }
+        });
+        Object.keys(workoutsByDate).forEach(dateKey => {
+          if (!cloudDates.has(dateKey)) {
+            api(`/workouts/${dateKey}`, { method: "PUT", body: workoutsByDate[dateKey] }).catch(err => console.warn("Cloud workout sync failed:", err));
+          }
+        });
+
+        const cloudIds = new Set(photos.map(ph => ph.id));
+        const localOnly = photosList.filter(ph => ph && ph.id && !cloudIds.has(ph.id));
+        localOnly.forEach(ph => {
+          api(`/photos/${ph.id}`, { method: "PUT", body: ph }).catch(err => console.warn("Cloud photo sync failed:", err));
+        });
+        const merged = [...photos, ...localOnly].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+        if (merged.length !== photosList.length || photos.some(ph => !photosList.some(l => l.id === ph.id))) {
+          photosList = merged;
+          changed = true;
         }
 
-        if (!currentUser) return;
-
-        const workoutsCol = collection(db, "artifacts", appId, "users", currentUser.uid, "workouts");
-        onSnapshot(
-          workoutsCol,
-          snapshot => {
-            let changed = false;
-            snapshot.forEach(docSnap => {
-              const data = docSnap.data();
-              if (data && data.date) {
-                workoutsByDate[data.date] = data;
-                changed = true;
-              }
-            });
-            if (changed) {
-              saveLocalState();
-              if (activeTab === "today") renderTodayTab();
-              if (activeTab === "history") renderHistoryTab();
-            }
-          },
-          err => console.warn("Workouts listener warning:", err)
-        );
-
-        const photosCol = collection(db, "artifacts", appId, "users", currentUser.uid, "photos");
-        onSnapshot(
-          photosCol,
-          snapshot => {
-            const cloudPhotos = [];
-            snapshot.forEach(docSnap => {
-              const data = docSnap.data();
-              if (data && data.id) cloudPhotos.push(data);
-            });
-            if (cloudPhotos.length > 0) {
-              cloudPhotos.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-              photosList = cloudPhotos;
-              saveLocalState();
-              if (activeTab === "photos") renderPhotosTab();
-            }
-          },
-          err => console.warn("Photos listener warning:", err)
-        );
+        if (changed) {
+          saveLocalState();
+          // Do not redraw over a workout that is being filled in right now.
+          const typing = document.activeElement && ["INPUT", "TEXTAREA"].includes(document.activeElement.tagName);
+          if (!typing) {
+            showPromptView = showPromptView && !workoutsByDate[currentDate];
+            if (activeTab === "today") renderTodayTab();
+            if (activeTab === "history") renderHistoryTab();
+            if (activeTab === "photos") renderPhotosTab();
+          }
+        }
       } catch (err) {
-        console.warn("Firebase cloud sync unavailable, using local storage:", err);
+        console.warn("Cloud sync unavailable, using this device's storage:", err);
       }
     }
 
     function persistWorkout(dateKey, immediate = false) {
+      if (workoutsByDate[dateKey]) workoutsByDate[dateKey].updatedAt = Date.now();
       saveLocalState();
-      if (!db || !currentUser || !workoutsByDate[dateKey]) return;
+      if (!cloudReady || !workoutsByDate[dateKey]) return;
 
-      const writeDoc = async () => {
-        try {
-          const ref = doc(db, "artifacts", appId, "users", currentUser.uid, "workouts", dateKey);
-          await setDoc(ref, workoutsByDate[dateKey], { merge: true });
-        } catch (err) {
-          console.warn("Cloud workout sync failed:", err);
-        }
-      };
+      const writeDoc = () =>
+        api(`/workouts/${dateKey}`, { method: "PUT", body: workoutsByDate[dateKey] })
+          .catch(err => console.warn("Cloud workout sync failed:", err));
 
       clearTimeout(syncTimer);
       if (immediate) {
@@ -1562,10 +1580,9 @@ RULES:
 
     async function persistPhotoToCloud(photoEntry) {
       saveLocalState();
-      if (!db || !currentUser) return;
+      if (!cloudReady) return;
       try {
-        const ref = doc(db, "artifacts", appId, "users", currentUser.uid, "photos", photoEntry.id);
-        await setDoc(ref, photoEntry);
+        await api(`/photos/${photoEntry.id}`, { method: "PUT", body: photoEntry });
       } catch (err) {
         console.warn("Cloud photo sync failed:", err);
       }
@@ -1574,10 +1591,9 @@ RULES:
     async function deletePhotoFromCloud(id) {
       photosList = photosList.filter(p => p.id !== id);
       saveLocalState();
-      if (!db || !currentUser) return;
+      if (!cloudReady) return;
       try {
-        const ref = doc(db, "artifacts", appId, "users", currentUser.uid, "photos", id);
-        await deleteDoc(ref);
+        await api(`/photos/${id}`, { method: "DELETE" });
       } catch (err) {
         console.warn("Cloud photo delete failed:", err);
       }
@@ -1764,16 +1780,7 @@ RULES:
     // 7. GEMINI API CLIENT
     // =========================================================================
     async function callGemini(payload) {
-      const res = await fetch(GEMINI_URL, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload)
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        throw new Error(data?.error?.message || `Gemini API returned HTTP ${res.status}`);
-      }
-      return data;
+      return api("/ai", { method: "POST", body: payload });
     }
 
     function parseAndValidateWorkoutJson(rawText) {
@@ -2662,7 +2669,10 @@ Recent Sessions (avoid repeating identical movements): ${JSON.stringify(recentHi
       // Midnight / New-Day Rollover Detection
       window.addEventListener("focus", checkDateRollover);
       document.addEventListener("visibilitychange", () => {
-        if (document.visibilityState === "visible") checkDateRollover();
+        if (document.visibilityState === "visible") {
+          checkDateRollover();
+          syncFromCloud();
+        }
       });
     }
 
@@ -2670,7 +2680,7 @@ Recent Sessions (avoid repeating identical movements): ${JSON.stringify(recentHi
     loadLocalState();
     bindEvents();
     renderTodayTab();
-    initFirebase();
+    syncFromCloud();
   </script>
 </body>
 </html>
